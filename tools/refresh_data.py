@@ -18,6 +18,8 @@ Rules (the homepage card must never contradict the dossier, and must never inven
   4. Checklist COUNTS per stage are recounted from the dossier checklist. The items themselves are
      never written to this file. Never touched here: map shape, position, the "one thing to know" line.
   5. A CMS destination with no entry in the file is listed, not added (it needs a map shape).
+  6. Hold (Charter 12.4): nothing is written, and the exit code is 2, if more than 25 destinations
+     changed, if any destination would be removed, or if the CMS returned fewer items than the file holds.
 """
 import json, re, sys, datetime
 
@@ -27,6 +29,7 @@ MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'No
 SRC_TAIL = re.compile(r'\s*(?:—|-|–)\s*State Dept\.?$|\s*\(State Dept\)$')
 SHORT = r'\d{2,5}'
 INTL = r'\+\d[\d\-]{6,18}\d'
+HOLD_OVER = 25   # Charter 12.4; a deliberate catch-up run passes --catch-up, by Robert's instruction only
 WARN = re.compile(r'\bnot\b|often|may not|does not|unreliable', re.I)
 
 
@@ -165,10 +168,21 @@ def main():
             d['q'] = q
         d['u'] = (it.get('lastPublished') or '')[:10] or d.get('u')
     gone = [s for s in by if s not in seen]
+    # Charter section 12.4: hold and report, do not write, when the night looks abnormal.
+    holds = []
+    n_dest = len({c[0] for c in changed})
+    if n_dest > HOLD_OVER and '--catch-up' not in a:
+        holds.append('%d destinations changed in one run (limit %d)' % (n_dest, HOLD_OVER))
+    if gone:
+        holds.append('destinations would be removed: ' + ', '.join(gone))
+    if len(items) < len(by):
+        holds.append('CMS read returned %d items, fewer than the %d the globe file holds' % (len(items), len(by)))
     today = datetime.date.today()
     cur['read'] = '%d %s %d' % (today.day, MON[today.month - 1], today.year)
-    json.dump(cur, open(a[3], 'w'), ensure_ascii=False, separators=(',', ':'))
+    if not holds:
+        json.dump(cur, open(a[3], 'w'), ensure_ascii=False, separators=(',', ':'))
     rep = ['# Globe data refresh, %s' % cur['read'], '',
+           '- RESULT: %s' % ('HELD, nothing written. ' + '; '.join(holds) if holds else 'written'),
            '- Destinations in CMS: %d. In the globe file: %d.' % (len(items), len(cur['dest'])),
            '- Fields changed: %d across %d destinations.' % (len(changed), len({c[0] for c in changed})),
            '- Held back (unpublished edits, draft or archived): %s' % (', '.join(held) or 'none'),
@@ -180,7 +194,8 @@ def main():
         rep.append('- %s `%s`: %s -> %s' % (s, k, json.dumps(o, ensure_ascii=False)[:90], json.dumps(v, ensure_ascii=False)[:90]))
     if '--report' in a:
         open(a[a.index('--report') + 1], 'w').write('\n'.join(rep) + '\n')
-    print('\n'.join(rep[:9]))
+    print('\n'.join(rep[:10]))
+    sys.exit(2 if holds else 0)
 
 
 if __name__ == '__main__':
