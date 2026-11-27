@@ -2,8 +2,12 @@
 (function(){
 var CFG=window.VV_GLOBE||{}, HOST=document.getElementById(CFG.mount||'vv-globe'); if(!HOST||HOST.__vv) return; HOST.__vv=1;
 var BASE=(CFG.base||'').replace(/\/?$/,'/'), FILES=CFG.files||{};
-function url(kind,name){ return FILES[name]||(BASE+kind+'/'+name); }
-function ASSET(n){ return url('assets',n); }
+var DBASE=CFG.dataBase?CFG.dataBase.replace(/\/?$/,'/'):null;
+function url(kind,name){ return FILES[name]||((kind==='data'&&DBASE)?(DBASE+name):(BASE+kind+'/'+name)); }
+// Phones and small tablets get 2K Earth images (about 1 MB in all, against 4 MB).
+var LITE=CFG.lite!=null?!!CFG.lite:(Math.min(screen.width||9999,screen.height||9999)<=820);
+var L2K={'earth.jpg':'earth.jpg','earth-night.jpg':'earth-night.jpg','night-sky.png':'night-sky.jpg','earth-topology.png':'earth-topology.png','earth-water.png':'earth-water.png','clouds.jpg':'clouds.jpg'};
+function ASSET(n){ return url('assets',(LITE&&L2K[n])?('2k/'+L2K[n]):n); }
 var cache={};
 function getJSON(n,cb){ if(cache[n]){ cb(cache[n]); return; } fetch(url('data',n+'.json'),{credentials:'omit'}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ cache[n]=j; cb(j); }).catch(function(){ cb(null); }); }
 var ROOT=HOST.attachShadow({mode:'open'});
@@ -102,7 +106,7 @@ function outline(){ if(!globe) return; var foc=selected||spot, rings=[];
 function repaint(){ globe.polygonCapColor(capColor).polygonAltitude(polyAlt).polygonSideColor(sideColor); outline(); }
 
 function fact(label,value){ var s=document.createElement('span'), b=document.createElement('b'); b.textContent=label+' '; s.appendChild(b); s.appendChild(document.createTextNode(value)); return s; }
-function openCard(d,fly,how){
+function openCard(d,fly,how){ setLink(d);
   if(nowMode&&!d.none){ openEm(d,fly,how); return; }
   closeEm(true); stopSpot(); selected=d; $('sheet').classList.toggle('nodata',!!d.none);
   $('c-name').textContent=d.n;
@@ -131,7 +135,7 @@ function openCard(d,fly,how){
 // Card buttons. Visitors are offered the free tier first; the member dossier stays one tap away.
 function setButtons(){ var d=selected; if(!d||d.none) return; var go=$('c-go'), fr=$('c-free'), note=$('c-freenote'), acts=$('c-acts');
   go.href=d.s?('https://www.vital-voyager.com/destinations/'+d.s):'#';
-  if(member){ go.className='go'; go.textContent='Open the full dossier'; fr.style.display='none'; note.style.display='none'; return; }
+  if(canSee(d)){ go.className='go'; go.textContent='Open the full dossier'; fr.style.display='none'; note.style.display='none'; return; }
   fr.style.display='block'; note.style.display='block';
   if(d.mo===false){ go.className='go'; go.textContent='Read the free dossier'; fr.className='go alt'; acts.appendChild(go); acts.appendChild(fr); }
   else { fr.className='go'; go.className='go alt'; go.textContent='Full dossier (members)'; acts.appendChild(fr); acts.appendChild(go); } }
@@ -148,6 +152,18 @@ function mailForm(d){ var f=elx('form','mail'), l=elx('label','t','Email me thes
   return f; }
 // "When do you leave?": puts real dates on the dossier's three checklist stages.
 // Visitors see the dates and how many items sit under each; members see the items.
+var MEM={auth:false,tier:'guest',un:[]}, CHK={};
+function canSee(d){ return !!(d&&d.s&&MEM.auth&&(MEM.tier==='voyager'||MEM.tier==='elite'||MEM.un.indexOf(d.s)>=0)); }
+function loadChk(d){ CHK[d.s]=null; fetch((CFG.site||'')+'/destinations/'+d.s,{credentials:'same-origin'}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(h){
+    var doc=new DOMParser().parseFromString(h,'text/html'), hd=null; Array.prototype.forEach.call(doc.querySelectorAll('h4'),function(x){ if(!hd&&/8\+\s*weeks/i.test(x.textContent)) hd=x; }); if(!hd) throw 0;
+    var out=[[],[],[]], i=-1; Array.prototype.forEach.call(hd.parentNode.children,function(n){
+      if(n.tagName==='H4'){ var t=n.textContent; i=/8\+/.test(t)?0:(/2\s*[-\u2013]\s*4/.test(t)?1:(/day\s*of/i.test(t)?2:-1)); }
+      else if(n.tagName==='UL'&&i>=0){ Array.prototype.forEach.call(n.querySelectorAll('li'),function(li){ var x=li.textContent.replace(/\s+/g,' ').trim(); if(x) out[i].push(x); }); } });
+    CHK[d.s]=out; }).catch(function(){ CHK[d.s]=false; }).then(function(){ if(selected===d) renderCountdown(); }); }
+// Member state comes from the site's own session endpoint (same origin). Anywhere else, everyone is a visitor.
+(function(){ try{ fetch((CFG.site||'')+'/app/api/auth/session',{credentials:'same-origin'}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(!j||!j.authenticated) return;
+    MEM={auth:true,tier:j.tier||'explorer',un:(j.unlockedDestinations||[]).map(function(x){ return (x&&x.slug)||x; })}; member=MEM.tier==='voyager'||MEM.tier==='elite';
+    if(selected){ setButtons(); renderCountdown(); } }).catch(function(){}); }catch(e){} })();
 var dep=null, member=false, DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 try{ var sv=localStorage.getItem('vv_dep'); if(/^\d{4}-\d{2}-\d{2}$/.test(sv||'')) dep=sv; }catch(e){}
 function pd(s){ var p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
@@ -168,16 +184,16 @@ function renderCountdown(){
     ['2–4 weeks before', t0<bo?(fday(bo)+' to '+fday(bc)):(t0<=bc?('now, until '+fday(bc)):('passed '+ago(Math.round((t0-bc)/864e5)))), t0<bo?'':(t0<=bc?'now':'late')],
     ['Day of', fday(D), n===0?'now':'']];
   if(t0>a) box.appendChild(elx('p','late','Less than 8 weeks to go: the first stage of this checklist is already due.'));
-  var ul=elx('ul','ms'), lists=member&&window.VVCHK&&window.VVCHK[d.s];
+  var ul=elx('ul','ms'), see=canSee(d), lists=see&&CHK[d.s]; if(see&&CHK[d.s]===undefined) loadChk(d);
   rows.forEach(function(r,i){ var li=elx('li',r[2]), row=elx('div','r'); row.appendChild(elx('span','st',r[0])); row.appendChild(elx('span','dt',r[1])); li.appendChild(row);
     var cnt=q[i]+(q[i]===1?' item':' items');
-    if(!member){ li.appendChild(elx('span','ct','\uD83D\uDD12 '+cnt+' · members')); }
+    if(!see){ li.appendChild(elx('span','ct','\uD83D\uDD12 '+cnt+' · members')); }
     else if(lists){ var b=elx('button','ct',cnt+' · show'); b.type='button'; var sub=elx('ul'); sub.hidden=true; (lists[i]||[]).forEach(function(t){ sub.appendChild(elx('li',null,t)); });
       b.onclick=function(){ sub.hidden=!sub.hidden; b.textContent=cnt+(sub.hidden?' · show':' · hide'); }; li.appendChild(b); li.appendChild(sub); }
-    else li.appendChild(elx('span','ct',cnt+' · loading'));
+    else li.appendChild(elx('span','ct',cnt+(CHK[d.s]===false?' · in the dossier':' · loading')));
     ul.appendChild(li); });
   box.appendChild(ul);
-  box.appendChild(elx('p','foot',member?'Dates count back from your departure. Items are the dossier checklist, word for word.':'Members see every item under each date.'));
+  box.appendChild(elx('p','foot',see?'Dates count back from your departure. Items are the dossier checklist, word for word.':'Members see every item under each date.'));
   box.appendChild(mailForm(d));
 }
 $('dep').addEventListener('change',function(){ dep=this.value||null; try{ if(dep) localStorage.setItem('vv_dep',dep); else localStorage.removeItem('vv_dep'); }catch(e){}
@@ -185,7 +201,7 @@ $('dep').addEventListener('change',function(){ dep=this.value||null; try{ if(dep
 function flyAlt(d){ if(!d.poly) return 0.4; return Math.max(0.4,Math.min(1.6,Math.sqrt(d.ar||0.01)*3.2)); }
 $('more').onclick=function(){ $('sheet').classList.remove('peek'); track('globe_card_expand'); };
 $('c-go').addEventListener('click',function(){ if(selected) track('globe_dossier_click',{country:selected.n}); });
-function closeCard(){ selected=null; $('sheet').classList.remove('open'); if(globe){ repaint(); globe.ringsData([]); nudgeIdle(); } }
+function closeCard(){ selected=null; setLink(null); $('sheet').classList.remove('open'); if(globe){ repaint(); globe.ringsData([]); nudgeIdle(); } }
 $('x').onclick=closeCard;
 
 // "I'm there now": the emergency card. Numbers are shown as the dossier lists them; nothing is inferred.
@@ -468,7 +484,8 @@ $('cdc-n').textContent=CDC.n.length?(CDC.n.length+' CDC travel health notices ar
 $('go-out').onclick=function(){ toGlobe(); setView('out'); };
 function goSearch(){ toGlobe(); setTimeout(function(){ try{ $('q').focus({preventScroll:true}); }catch(e){ $('q').focus(); } },reduce?0:450); }
 function goDate(){ if(selected&&!selected.none){ toGlobe(); setTimeout(function(){ $('sheet').classList.remove('peek'); try{ $('dep').focus({preventScroll:true}); }catch(e){} },reduce?0:450); } else goSearch(); }
-function goShow(slug,how){ var d=null; dest.forEach(function(x){ if(x.s===slug) d=x; }); if(d){ track('globe_free_card',{country:d.n}); showOnGlobe(d,how||'page'); } }
+function goShow(slug,how){ var d=null; dest.forEach(function(x){ if(x.s===slug) d=x; }); if(d){ track(how==='link'?'globe_link_open':'globe_free_card',{country:d.n}); showOnGlobe(d,how||'page'); } }
+function setLink(d){ try{ var u=new URL(location.href); if(d&&d.s) u.searchParams.set('c',d.s); else u.searchParams.delete('c'); history.replaceState(history.state,'',u.toString()); }catch(e){} }
 // Native page elements drive the globe through a data attribute, so Webflow needs no code:
 //   data-vv="search" | "date" | "outbreaks" | "show:<slug>"
 document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?e.target.closest('[data-vv]'):null; if(!t) return;
@@ -476,6 +493,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   else if(v==='outbreaks'){ e.preventDefault(); toGlobe(); setView('out'); } else if(v.indexOf('show:')===0){ e.preventDefault(); goShow(v.slice(5)); } });
 window.VVGlobe={search:goSearch,date:goDate,show:goShow,view:function(v){ toGlobe(); setView(v); }};
 drawKey(); window.__view=setView;
+(function(){ var c=null; try{ c=new URLSearchParams(location.search).get('c'); }catch(e){} if(c&&/^[a-z0-9-]{2,60}$/.test(c)) setTimeout(function(){ goShow(c,'link'); },reduce?0:900); })();
 window.__open=function(n){ var d=byName[n]; if(d) openCard(d,true,'test'); };
 
 }

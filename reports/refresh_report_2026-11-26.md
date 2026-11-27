@@ -1,0 +1,68 @@
+# Globe data refresh, 26 Nov 2026
+
+- Destinations in CMS: 227. In the globe file: 227.
+- Fields changed: 57 across 49 destinations.
+- Held back (unpublished edits, draft or archived): none
+- In CMS but not on the globe (needs a map shape): none
+- On the globe but not in CMS: none
+- Contact text now shown without a call button (review): anguilla P, australia P, bhutan P, british-virgin-islands P, guadeloupe P, iran P, martinique P, montserrat P, nauru E, saint-barthelemy P, saint-lucia P, saint-martin P, sudan A, tonga P
+
+## Changes
+
+- afghanistan `d`: "2026-02-20" -> "2026-11-24"
+- anguilla `p`: "No U.S. embassy in Anguilla. U.S. Embassy Bridgetown, Barbados: +246 227-4000 (main telep -> "No U.S. embassy in Anguilla. U.S. Embassy Bridgetown, Barbados: +1-246-227-4000 (main tel
+- antigua-and-barbuda `e`: "911 (police); 999 (police)" -> "911 (police); 999 (police); 268-463-5555 (toll-free domestic violence hotline) — State De
+- australia `p`: "US Consulate General Sydney: +61-2-8219-2100; after hours: +61-2-4422-2201. Melbourne: +6 -> "US Consulate General Sydney: +61-2-8219-2100 or 1-301-985-8663 from the U.S. (main); +61-
+- bahamas `q`: [3, 4, 4] -> [2, 4, 4]
+- barbados `e`: "211 (police); 511 (ambulance)" -> "211 (police); 511 (ambulance); 246 523-5071 (domestic violence hotline) — State Dept"
+- barbados `p`: "+(246) 227-4000 (main, U.S. Embassy Bridgetown; State Dept lists the same number for emer -> "+1-246-227-4000 (main, U.S. Embassy Bridgetown; State Dept lists the same number for emer
+- bhutan `p`: "No US Embassy in Bhutan. US Embassy New Delhi: +(91)(11) 2419-8000" -> "There is no U.S. embassy or consulate in Bhutan. U.S. Embassy New Delhi, India - covers B
+- british-virgin-islands `a`: "999 (emergency medical services). State Dept: response times may be poor and vary by isla -> "999 or 767 (emergency medical services, State Dept Health section); 767 is Virgin Islands
+- british-virgin-islands `p`: "No U.S. embassy in the British Virgin Islands. U.S. Embassy Bridgetown, Barbados: +246 22 -> "No U.S. embassy in the British Virgin Islands. U.S. Embassy Bridgetown, Barbados: +1-246-
+- brunei `e`: "993 (police); 991 (ambulance and emergency medical services); 995 (fire) — State Dept. 99 -> "993 (police); 991 (ambulance and emergency medical services); 995 (fire) — State Dept. 14
+- cape-verde `e`: "132 (police); 130 (medical emergencies); 131 (fire) — State Dept" -> "132 (police); 130 (medical emergencies); 131 (fire) — State Dept. 261 41 54 (Civil Protec
+- cayman-islands `e`: "911 (police, ambulance and emergency medical services — State Dept). 555 is not on the cu -> "911 (police; ambulance — State Dept safety section); 119 (emergency medical services — St
+- cayman-islands `a`: "911" -> "911 (ambulance — State Dept safety section); 119 (emergency medical services — State Dept
+- curacao `a`: "912" -> "912 (ambulance and emergency medical services — State Dept). Ambulance services are widel
+- curacao `p`: "+5999-433-2200 or +1-301-985-8733 (main, U.S. Consulate General Curaçao); after hours: 43 -> "+1-503-420-3115 or +5999-433-2200 or +1-301-985-8733 (main, U.S. Consulate General Curaça
+- denmark `d`: "2024-09-17" -> "2026-11-23"
+- egypt `d`: "2025-07-15" -> "2026-11-24"
+- fiji `e`: "911 or 910 (emergency services); 911 (police) — State Dept" -> "917 (police); 910 or 1545 (ambulance) — State Dept. 911 is not on the current State Dept 
+- fiji `a`: "911 or 910 (emergency services — State Dept)" -> "910 or 1545 (ambulance — State Dept safety section); 1545 or 910 (emergency medical servi
+- greenland `d`: "2024-10-29" -> "2026-11-23"
+- guadeloupe `p`: "No U.S. embassy in Guadeloupe. U.S. Embassy Bridgetown, Barbados: +246 227-4000 (main tel -> "No U.S. embassy in Guadeloupe. U.S. Embassy Bridgetown, Barbados: +1-246-227-4000 (main t
+- honduras `q`: [2, 4, 3] -> [3, 4, 3]
+- iran `p`: "There is no U.S. embassy or consulate in Iran. The Embassy of Switzerland's Foreign Inter -> "There is no U.S. embassy or consulate in Iran. The Swiss government, through its Embassy 
+- japan `e`: "110 (Police) / 119 (Fire/Ambulance)" -> "110 (police); 119 (fire or ambulance); 8008 (domestic violence hotline, Japanese language
+- kiribati `e`: "992 (police — State Dept). State Dept lists no ambulance or fire number for Kiribati; 999 -> "992 (police; ambulance) (State Dept safety section); 195 or 194 (ambulance services) (Sta
+- kiribati `a`: "State Dept lists no ambulance number for Kiribati. 994 or 999 and Tungaru Central Hospita -> "992 (ambulance) (State Dept safety section); 195 or 194 (ambulance services) (State Dept 
+- luxembourg `e`: "112 (fire, ambulance and emergency services); 113 (police) — State Dept" -> "112 (fire, ambulance and emergency services); 113 (police; domestic violence) — State Dep
+- macau `e`: "999 (police and ambulance)" -> "999 (police and ambulance). Domestic violence: 2823-3030 (Social Welfare Bureau hotline) 
+- malaysia `e`: "999" -> "999 (police, ambulance, fire and rescue); 15999 or +60-19-26-15999 (Talian Kasih — State 
+- marshall-islands `p`: "+692-247-4011 (main, U.S. Embassy Majuro); +692-455 8213 (emergency after hours). P.O. Bo -> "+692-247-4011 (main, U.S. Embassy Majuro); +692-455 8213 (emergency after hours). P.O. Bo
+- martinique `p`: "U.S. Consular Agency Martinique, Hotel Valmenière, Suite 615, Fort-de-France: +596-596-73 -> "U.S. Consular Agency Martinique, Hotel Valmenière, Suite 615, Fort-de-France: +596-596-73
+- moldova `e`: "112 (police, ambulance and emergency medical services — State Dept). 903 is not on the cu -> "112 (police, ambulance and emergency medical services — State Dept); 080088008 (toll-free
+- montserrat `p`: "No U.S. embassy in Montserrat. U.S. Embassy Bridgetown, Barbados: +246 227-4000 (main tel -> "No U.S. embassy in Montserrat. U.S. Embassy Bridgetown, Barbados: +1-246-227-4000 (main t
+- nauru `e`: "110 (police); 112 (fire)" -> "110 or +674-556-2060 (police); 112 (fire); 113 (ambulance) — State Dept."
+- netherlands `e`: "112" -> "112 (police, ambulance and fire — State Dept); 0900-8844 (non-emergency police); 0800-200
+- netherlands `p`: "+31-70-310-2209 (main, U.S. Embassy The Hague; State Dept lists the same number for emerg -> "+31-0-70-310-2209 (main, U.S. Embassy The Hague; State Dept lists the same number for eme
+- new-zealand `e`: "111" -> "111 (all emergency services); 105 (non-emergency services) — State Dept."
+- norway `e`: "112 (police); 113 (ambulance); 02800 (police, non-emergency) — State Dept. 110 (fire) is  -> "112 (police); 113 (ambulance); 02800 (police, non-emergency); 116117 (non-life-threatenin
+- peru `e`: "105 (police); 0800-22221 (tourist police — State Dept's victims-of-crime section prints 0 -> "105 (police); 0800-22221 (tourist police — State Dept's victims-of-crime section prints 0
+- saba-and-sint-eustatius `e`: "911 (emergency services, both islands). Sint Eustatius: 911 (police); 912 (ambulance and  -> "911 (emergency services, both islands). Sint Eustatius: 911 (police); 912 (ambulance and 
+- saint-barthelemy `p`: "No U.S. embassy in Saint Barthélemy. U.S. Embassy Bridgetown, Barbados: +246 227-4000 (ma -> "No U.S. embassy in Saint Barthélemy. U.S. Embassy Bridgetown, Barbados: +1-246-227-4000 (
+- saint-lucia `p`: "U.S. Embassy Bridgetown, Barbados - covers Saint Lucia: +246 227-4000 (main; State Dept l -> "U.S. Embassy Bridgetown, Barbados - covers Saint Lucia: +1-246-227-4000 (main; State Dept
+- saint-martin `p`: "No U.S. embassy in Saint Martin. U.S. Embassy Bridgetown, Barbados: +246 227-4000 (main t -> "No U.S. embassy in Saint Martin. U.S. Embassy Bridgetown, Barbados: +1-246-227-4000 (main
+- samoa `p`: "+685-21436 (main, U.S. Embassy Apia); +685-777-1776 (emergency after hours — leave a mess -> "+685-21436 (main, U.S. Embassy Apia); +685-777-1776 (emergency after hours — leave a mess
+- serbia `a`: "194 (State Dept)" -> "194 or 1987 (ambulance and emergency medical services — State Dept health section)"
+- sierra-leone `a`: "Emergency services are not reliably available; ambulance response is poor; a taxi to the  -> "900 (emergency services — State Dept). Emergency services are not reliably available; amb
+- spain `e`: "112" -> "112 (local emergency services); 016 (toll-free domestic violence hotline) — State Dept"
+- sudan `a`: "No reliable ambulance service. State: ambulance services are not present or unreliable in -> "No emergency medical number: State says emergency medical numbers are not in service in S
+- tajikistan `e`: "102 (police); 103 (ambulance and emergency medical services); 0202 (tourist police) — Sta -> "102 (police); 103 (ambulance and emergency medical services); 0202 (tourist police); +992
+- thailand `e`: "191 (police); 1155 (Tourist Police); 1300 (Social Help Center hotline) — State Dept. Stat -> "191 (police); 1669 (ambulance); 1155 (Tourist Police); 1300 (Social Help Center hotline; 
+- thailand `a`: "State Dept lists no ambulance number for Thailand. 1669 is not on the current State Dept  -> "1669 (ambulance) (State Dept safety section); 1669 (emergency medical services) (State De
+- the-gambia `e`: "117 (police); +220 422 4914 (police); +220 446 5359 or +220 773 9415 (ambulance); +220 44 -> "117 (police); +220 422 4914 (police); +220 446 5359 or +220 773 9415 (ambulance); +220 44
+- tonga `p`: "U.S. Embassy Suva (Fiji) provides consular services for Tonga: +679-331-4466 (main); +679 -> "U.S. Embassy Suva (Fiji) provides consular services for Tonga: +679-331-4466 (main); +679
+- tuvalu `a`: "999 (ambulance, State Health section); 911 (emergency medical services, State Safety sect -> "999 (ambulance, State Safety section); 911 (emergency medical services, State Health sect
+- zambia `e`: "991 (police); 992 (ambulance); 999 (unified emergency services); 112 (police, alternative -> "991 (police); 992 (ambulance); 999 (unified emergency services); 112 (police, alternative
+- zimbabwe `e`: "995 (police); 999 (ambulance — State Dept safety section); 994 (emergency medical service -> "995 (police); 999 (ambulance — State Dept safety section); 994 (emergency medical service
