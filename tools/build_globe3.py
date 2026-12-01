@@ -55,6 +55,7 @@ xcss = r"""
 .src.cr{margin-top:-14px;font-size:11px;opacity:.85}
 .src.cr a{color:inherit}
 .date.home{color:var(--ink);font-size:15px}
+.stage.soft #globe,.stage.soft .rim,.stage.soft .still{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 7%,#000 93%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 7%,#000 93%,transparent 100%);mask-composite:intersect}
 .vring{width:0;height:0;position:relative}
 .vring i{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);opacity:0;animation:vring 1.9s ease-out infinite}
 .vring i+i{animation-delay:.95s}

@@ -65,7 +65,12 @@ function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixel
     g.fillStyle=t<0.15?'rgba(212,185,124,'+a+')':t<0.4?'rgba(190,212,255,'+a+')':'rgba(244,241,234,'+a+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill();
     if(big){ g.fillStyle='rgba(200,218,255,'+(a*0.14).toFixed(3)+')'; g.beginPath(); g.arc(x,y,r*2.6,0,6.2832); g.fill(); } }
   stars.classList.add('on'); }
-function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); }
+// Between "the whole disc fits" and "the disc fills the box" the box would cut the globe's edge in a straight line.
+// Flights never stop in that range (see fitZoom); while a hand zoom passes through it, the box edges fade out softly instead of cutting.
+function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d);
+  stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
+function fitZoom(z){ var zFit=Math.log2(Math.min(W,H)*0.885/KD), diag=Math.hypot(W,H), zFill=Math.log2(diag/KD); if(z<=zFit||z>=zFill) return z;
+  return KD*Math.pow(2,z)>diag*0.8?zFill:Math.min(z,Math.max(Z0,zFit-0.07)); }
 rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); });
 still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
@@ -289,7 +294,7 @@ function start(ml){
   // The interface drives the map through the same few calls it used on the previous globe.
   var CTRL={autoRotate:false}, api={
     pointOfView:function(p,ms){ if(!p){ var c=map.getCenter(); return {lat:c.lat,lng:c.lng,altitude:altOf(map.getZoom())}; }
-      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,zoomOf(p.altitude))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
+      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,fitZoom(zoomOf(p.altitude)))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
     controls:function(){ return CTRL; }, repaint:repaint,
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
