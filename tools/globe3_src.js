@@ -162,7 +162,7 @@ function start(ml){
   // Destinations (by slug) use their own name and open their card; the rest are a name and a dot only.
   var OCEAN=['french-polynesia','fiji','new-zealand','papua-new-guinea','guam','samoa','solomon-islands','new-caledonia','tonga','cook-islands','vanuatu','palau','marshall-islands','kiribati','maldives','seychelles','mauritius','bermuda','cape-verde'];
   var OCEANX=[['Hawaii',20.8,-156.9],['Galápagos',-0.62,-90.45],['Easter Island',-27.12,-109.36],['Azores',38.6,-28.0]];
-  var TAP=['n-sel','n-0','n-1','n-2','n-3','oc-n','oc-dot','oc-dot2','p-dot','c-fill'];
+  var TAP=[];
   function cfeat(f){ var d=byId[f.id]; return {type:'Feature',geometry:unwrap(f.geometry),properties:{fid:f.id,has:d?1:0}}; }
   function addData(){
     dest=VVJ.dest; dest.forEach(function(d){ if(d.id) byId[d.id]=d; bySlug[d.s]=d; });
@@ -199,12 +199,18 @@ function start(ml){
     map.addLayer({id:'oc-dot',type:'circle',source:'p',maxzoom:1.6,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],0]],paint:{'circle-radius':2.2,'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
     map.addLayer({id:'oc-dot2',type:'circle',source:'p',maxzoom:4.1,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],1],['==',['get','tiny'],1]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,2.2,4,3],'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
     map.addLayer({id:'ox-dot',type:'circle',source:'ox',maxzoom:5.2,paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,1.6,5,2.6],'circle-color':'#F4EDDF','circle-stroke-color':'#04121f','circle-stroke-width':1}});
-    var ocLay={'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1,10.5,2.2,11.5,4,13],'text-letter-spacing':0.02,'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':0.55,'text-justify':'auto','text-padding':3,'symbol-sort-key':['get','oc'],'text-max-width':7};
+    var ocLay={'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1,10.5,2.2,11.5,4,13,9,18],'text-letter-spacing':0.02,'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':0.55,'text-justify':'auto','text-padding':3,'symbol-sort-key':['get','oc'],'text-max-width':7};
     var ocPaint={'text-color':'rgba(255,255,255,0.92)','text-halo-color':HALO,'text-halo-width':1.4,'text-halo-blur':0.6};
     map.addLayer({id:'ox-n',type:'symbol',source:'ox',maxzoom:5.2,layout:ocLay,paint:ocPaint});
-    map.addLayer({id:'oc-n',type:'symbol',source:'p',maxzoom:4.1,filter:['>=',['get','oc'],0],layout:ocLay,paint:ocPaint});
+    map.addLayer({id:'oc-n',type:'symbol',source:'p',filter:['>=',['get','oc'],0],layout:ocLay,paint:ocPaint});
     var off=['case',['==',['get','poly'],0],['literal',[0,-0.9]],['literal',[0,0]]];
-    [[0,12,0],[12,40,2.1],[40,100,3.1],[100,9999,4.1]].forEach(function(b,i){ map.addLayer({id:'n-'+i,type:'symbol',source:'p',minzoom:b[2],filter:['all',['>=',['get','rank'],b[0]],['<',['get','rank'],b[1]]],
+    // How many country names are in play at each distance, the same steps as the current homepage globe (largest countries first).
+    // At region-chip distance every country is in play; names that would touch are still left out, larger countries winning.
+    var NT=[[0,10,0],[10,24,zoomOf(2.4)-0.03],[24,50,zoomOf(1.7)-0.03],[50,95,zoomOf(1.2)-0.03],[95,9999,zoomOf(0.8)-0.03]];
+    TAP=['n-sel'].concat(NT.map(function(b,i){ return 'n-'+i; }),['oc-n','oc-dot','oc-dot2','p-dot','c-fill']);
+    NT.map(function(b,i){ return [b,i]; }).reverse().forEach(function(q){ var b=q[0], i=q[1];   // added smallest first, so the largest countries sit on top and win
+ map.addLayer({id:'n-'+i,type:'symbol',source:'p',minzoom:b[2],filter:['all',['>=',['get','rank'],b[0]],['<',['get','rank'],b[1]],['<',['get','oc'],0]],   // the ocean-list places keep their own name layer at every distance
+     
       layout:{'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1.5,12,5,15,9,18],'text-letter-spacing':0.02,'text-padding':5,'symbol-sort-key':['get','rank'],'text-max-width':8,'text-offset':off},
       paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.5,'text-halo-blur':0.6}}); });
     // The selected (or spotlit) country's name always shows, a little larger.
