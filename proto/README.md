@@ -10,3 +10,9 @@ It is used only on the staging test page `/globe-test`. The production globe is 
 - `fonts/`: Jost (SIL Open Font License, see `fonts/OFL-LICENSE.txt`), used to draw map labels without a hosted label service.
 - `still-2000.webp`, `still-1000.webp`: the still picture shown before the live globe takes over.
 - Add `?debug` to the page address to see load timings, slow frames and tile counts. Tuning by eye: `?s2in=`, `?s2c=`, `?s2s=`, `?s2b=`, `?bmc=`, `?bms=`, `?bmb=`, `?clouds=`, `?rim=`, `?glow=`, `?farout=`, `?hd`.
+
+## Round 3 (1 Dec 2026)
+- The map now starts as soon as the engine has loaded, with only our own far-view tiles and clouds. The outside imagery is added afterwards, and which outside address answered is remembered for a week.
+- Sentinel-2 blends in from zoom 5 and is full by 6 (`?s2in=` moves it).
+- `towns/mid.json`: towns of 15,000+ people; `towns/c_<lat>_<lng>.json`: towns of 1,000 to 15,000 in 10-degree squares, fetched only for the area in view. Source: GeoNames (CC BY 4.0), via the npm package all-the-cities. Towns already in `places.json` are left out.
+- Label levels are whole numbers, because the map applies them per tile level.
