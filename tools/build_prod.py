@@ -223,3 +223,7 @@ print('vv-globe.js', os.path.getsize(os.path.join(OUT, 'vv-globe.js')), 'bytes  
 for k, v in sizes.items():
     print('data/%s.json' % k, v)
 print('destinations:', len(vv['dest']), ' read:', vv.get('read'))
+
+# Smooth-load patch (30 Nov 2026): hide until images are in place, 2K first, cross-origin fix.
+import subprocess, sys as _sys
+subprocess.check_call([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'patch_load.py'), os.path.join(OUT, 'vv-globe.js')])

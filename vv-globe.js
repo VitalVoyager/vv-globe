@@ -7,7 +7,7 @@ function url(kind,name){ return FILES[name]||((kind==='data'&&DBASE)?(DBASE+name
 // Phones and small tablets get 2K Earth images (about 1 MB in all, against 4 MB).
 var LITE=CFG.lite!=null?!!CFG.lite:(Math.min(screen.width||9999,screen.height||9999)<=820);
 var L2K={'earth.jpg':'earth.jpg','earth-night.jpg':'earth-night.jpg','night-sky.png':'night-sky.jpg','earth-topology.png':'earth-topology.png','earth-water.png':'earth-water.png','clouds.jpg':'clouds.jpg'};
-function ASSET(n){ return url('assets',(LITE&&L2K[n])?('2k/'+L2K[n]):n); }
+function ASSET(n){ return url('assets',L2K[n]?('2k/'+L2K[n]):n); } function ASSET4(n){ return url('assets',n); } /* VVSMOOTH */
 var cache={};
 function getJSON(n,cb){ if(cache[n]){ cb(cache[n]); return; } fetch(url('data',n+'.json'),{credentials:'omit'}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ cache[n]=j; cb(j); }).catch(function(){ cb(null); }); }
 var ROOT=HOST.attachShadow({mode:'open'});
@@ -301,7 +301,18 @@ try{
     .pathColor(function(){return 'rgba(255,255,255,0.96)'}).pathStroke(1.4).pathTransitionDuration(0);
   globe.renderer().setPixelRatio(Math.min(2,window.devicePixelRatio||1));
   globe.pointOfView({lat:22,lng:-96,altitude:3.4},0);
-  globe.onGlobeReady(function(){ el.classList.add('ready'); globe.pointOfView({lat:16,lng:-78,altitude:1.75},reduce?0:2600); if(!reduce) idleT=setTimeout(startSpot,4200); });
+  var gReady=false, texLeft=3, late=false, started=false;
+  function go(){ if(started) return; started=true; var f=0; (function wait(){ if(++f<4){ requestAnimationFrame(wait); return; }
+    el.classList.add('ready'); globe.pointOfView({lat:16,lng:-78,altitude:1.75},reduce?0:2600); if(!reduce) idleT=setTimeout(startSpot,4200); if(!LITE) setTimeout(upgrade,reduce?1500:3000); })(); }
+  function maybe(){ if(gReady&&(texLeft<=0||late)) go(); }
+  function texDone(){ texLeft--; maybe(); }
+  globe.onGlobeReady(function(){ gReady=true; setTimeout(function(){ late=true; maybe(); },5000); maybe(); });
+  function load(u,cb){ var im=new Image(); im.crossOrigin='anonymous'; im.onload=function(){ var ok=function(){ cb(im); }; if(im.decode) im.decode().then(ok,ok); else ok(); }; im.onerror=function(){ cb(null); }; im.src=u; }
+  function upgrade(){ var names=['earth.jpg','earth-night.jpg','earth-water.png','earth-topology.png','clouds.jpg','night-sky.png'], i=0, seen=[];
+    function swap(n,im){ var from=new URL(ASSET(n),location.href).href; seen.length=0; globe.scene().traverse(function(o){ var ms=o.material; if(!ms) return; (Array.isArray(ms)?ms:[ms]).forEach(function(m){ ['map','emissiveMap','specularMap','bumpMap','alphaMap'].forEach(function(k){ var t=m[k]; if(t&&t.image&&t.image.src===from&&seen.indexOf(t)<0){ seen.push(t); t.dispose(); t.image=im; t.needsUpdate=true; } }); }); }); }
+    function next(){ if(i>=names.length) return; var n=names[i++]; if(ASSET4(n)===ASSET(n)){ next(); return; }
+      load(ASSET4(n),function(im){ var run=function(){ try{ if(im) swap(n,im); }catch(e){} setTimeout(next,500); }; if(window.requestIdleCallback) requestIdleCallback(run,{timeout:1500}); else setTimeout(run,50); }); }
+    next(); }
 
   // Sunlit side, a soft night edge with city lights, and a glint on the water.
   var mat=globe.globeMaterial(), cam=globe.camera(), amb=null, sun=null;
@@ -310,7 +321,7 @@ try{
   mat.bumpScale=5;
   mat.onBeforeCompile=function(sh){ sh.fragmentShader=sh.fragmentShader.replace('reflectedLight.indirectSpecular + totalEmissiveRadiance;',
     'reflectedLight.indirectSpecular + totalEmissiveRadiance * (1.0 - smoothstep(0.0, 0.045, max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b)));'); };
-  function tex(url,cb){ var im=new Image(); im.onload=function(){ var n=0, w=setInterval(function(){ if(mat.map){ clearInterval(w); try{ var t=new mat.map.constructor(im); t.needsUpdate=true; cb(t); mat.needsUpdate=true; }catch(e){} } else if(++n>150) clearInterval(w); },100); }; im.src=url; }
+  function tex(url,cb){ load(url,function(im){ if(!im){ texDone(); return; } var n=0, w=setInterval(function(){ if(mat.map){ clearInterval(w); try{ var t=new mat.map.constructor(im); t.needsUpdate=true; cb(t); mat.needsUpdate=true; }catch(e){} texDone(); } else if(++n>150){ clearInterval(w); texDone(); } },100); }); }
   tex(ASSET('earth-night.jpg'),function(t){ t.colorSpace=mat.map.colorSpace; mat.emissiveMap=t; mat.emissive.set(0xffffff); mat.emissiveIntensity=1.5; });
   tex(ASSET('earth-water.png'),function(t){ mat.specularMap=t; mat.specular.set(0x26384a); mat.shininess=38; });
   // Clouds: a faint drifting layer. It thins as you zoom in, open a country or switch to a health view, so it never hides the map.
