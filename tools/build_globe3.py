@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Builds proto/globe3.js: the homepage globe interface (taken from vv-globe.js) on the MapLibre map engine (tools/globe3_src.js).
+Run from the repository root: python3 tools/build_globe3.py"""
+import json, re, sys
+
+src = open('vv-globe.js', encoding='utf-8').read()
+tpl = open('tools/globe3_src.js', encoding='utf-8').read()
+lines = src.split('\n')
+
+def must(cond, what):
+    if not cond:
+        sys.exit('build_globe3: ' + what)
+
+def sub1(s, a, b, what=None):
+    must(s.count(a) == 1, 'expected exactly one match for: ' + (what or a[:70]) + ' (found %d)' % s.count(a))
+    return s.replace(a, b)
+
+# ---- styles and markup (one long line in vv-globe.js) ----
+row = [l for l in lines if l.startswith("ROOT.innerHTML='<style>'+")]
+must(len(row) == 1, 'markup line not found')
+row = row[0]
+m = re.match(r"ROOT\.innerHTML='<style>'\+(\".*\")\+'</style>'\+(\".*\");$", row)
+must(m, 'markup line has an unexpected shape')
+css, html = json.loads(m.group(1)), json.loads(m.group(2))
+
+html = sub1(html, '<div id="globe"></div>\n    <div class="labels" id="labels"></div>',
+  '<img id="still" class="still" alt="" decoding="async">\n    <div id="globe"></div>\n    <canvas id="stars" class="stars" aria-hidden="true"></canvas>\n    <div id="rim" class="rim"></div>\n'
+  '    <button class="night" id="night" type="button" aria-pressed="false" aria-label="Night view: city lights">Night</button>\n'
+  '    <div class="hint" id="hint">Click the globe, then scroll to zoom</div>\n    <pre class="dbg" id="dbg">starting</pre>')
+html = sub1(html, '<p class="src" id="src"></p>',
+  '<p class="src" id="src"></p>\n  <p class="src cr">Imagery: NASA Blue Marble and Black Marble, NASA GIBS · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · Place names: Natural Earth, GeoNames</p>')
+
+xcss = r"""
+:host{font-family:Jost,"Jost Medium",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.cd .n small{font-family:inherit}
+.stage{background:#071C2F;isolation:isolate}
+#globe{z-index:2;transition:opacity .7s ease;-webkit-mask-image:none;mask-image:none;overflow:hidden}
+#globe canvas{position:absolute;left:0;top:0;outline:none;touch-action:none}
+.maplibregl-canvas-container{position:absolute;inset:0;touch-action:none}
+.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform;pointer-events:none}
+.maplibregl-canary{background-color:salmon}
+.maplibregl-control-container{display:none}
+.still{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%) scale(.965);opacity:0;transition:opacity .5s ease,transform 1.1s cubic-bezier(.2,.7,.2,1);pointer-events:none;user-select:none;max-width:none}
+.still.in{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.stars{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
+.stars.on{opacity:1}
+.rim{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.rim.on{opacity:1}
+.hint{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:999px;background:rgba(7,28,47,.9);border:1px solid rgba(179,144,76,.5);font-size:13px;color:var(--ink);opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap}
+.hint.on{opacity:1}
+.night{position:absolute;right:10px;top:12px;z-index:6;padding:8px 13px;border-radius:999px;border:1px solid rgba(179,144,76,.55);background:rgba(7,28,47,.86);color:var(--mute);font-size:13px;font-weight:600;cursor:pointer;backdrop-filter:blur(6px)}
+.night.on{background:var(--gold);color:var(--navy)}
+.night:disabled{opacity:.6;cursor:default}
+.dbg{display:none;position:absolute;right:12px;top:52px;z-index:9;max-width:330px;margin:0;font:11px/1.35 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.66);color:#cfe;padding:8px;border-radius:6px;white-space:pre-wrap;pointer-events:none}
+.src.cr{margin-top:-14px;font-size:11px;opacity:.85}
+.src.cr a{color:inherit}
+.date.home{color:var(--ink);font-size:15px}
+.vring{width:0;height:0;position:relative}
+.vring i{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);opacity:0;animation:vring 1.9s ease-out infinite}
+.vring i+i{animation-delay:.95s}
+@keyframes vring{0%{transform:scale(.18);opacity:.9}100%{transform:scale(1);opacity:0}}
+@media(max-width:420px){.night{padding:7px 10px;font-size:12.5px}}
+@media(max-width:979px){.night{top:auto;bottom:112px;right:10px}}
+@media(prefers-reduced-motion:reduce){.still,.rim,.stars,#globe{transition:none}.vring i{animation:none}}
+"""
+
+# ---- interface code ----
+a = src.index("var VV=DATA.vv, dest=VV.dest")
+b = src.index("\ntry{\n  var el=$('globe')")
+ui_a = src[a:b]
+# The map engine draws selection outlines and repaints from the interface's colour functions.
+o1 = ui_a.index("function outline(){")
+o2 = ui_a.index("\n", ui_a.index("function repaint(){"))
+ui_a = ui_a[:o1] + "function outline(){}\nfunction repaint(){ if(globe) globe.repaint(); }" + ui_a[o2:]
+# United States card: it has no advisory level because it is the home country.
+ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issued '+fmt(d.d)):'';",
+  "$('c-date').textContent=d.d?('State Department advisory issued '+fmt(d.d)):'';\n"
+  "  var home=!lv&&!d.none&&d.s==='united-states'; chip.style.display=home?'none':''; $('c-date').classList.toggle('home',home); if(home) $('c-date').textContent='Home country. The State Department issues advisories for travel abroad.';")
+
+r1 = src.index("  var REG=[[")
+r2 = src.index("$('chips').appendChild(b); });", r1) + len("$('chips').appendChild(b); });")
+ui_reg = src[r1:r2]
+ui_reg = sub1(ui_reg, "globe.pointOfView({lat:r[1],lng:r[2],altitude:r[3]},reduce?0:1200);", "if(globe) globe.pointOfView({lat:r[1],lng:r[2],altitude:r[3]},reduce?0:1200);")
+
+c1 = src.index("// Search: country names and well-known places.")
+c2 = src.index("\n", src.index("window.__open=function(n)"))
+ui_c = src[c1:c2]
+
+for name, val in (('/*CSS*/', json.dumps(css)), ('/*XCSS*/', json.dumps(xcss)), ('/*HTML*/', json.dumps(html)), ('/*UI_A*/', ui_a), ('/*UI_REG*/', ui_reg), ('/*UI_C*/', ui_c)):
+    must(tpl.count(name) == 1, 'template marker ' + name)
+    tpl = tpl.replace(name, val)
+
+open('proto/globe3.js', 'w', encoding='utf-8').write(tpl)
+print('proto/globe3.js', len(tpl), 'bytes')

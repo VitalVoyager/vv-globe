@@ -1,0 +1,319 @@
+/* Vital Voyager homepage globe, MapLibre build. Test page only until cutover.
+   Built by tools/build_globe3.py from vv-globe.js (the interface: cards, views, search, countdown, strip, hooks)
+   and tools/globe3_src.js (the map engine). Do not edit proto/globe3.js by hand.
+   Mounts into <div id="vv-globe2">. Config: window.VV_GLOBE2 = { base: "<folder holding data/ and proto/>" }.
+   Far view: our own tiles cut from NASA Blue Marble, plus a faint cloud layer (proto/tiles).
+   Middle view: NASA Blue Marble from NASA GIBS. Close view: Sentinel-2 cloudless 2016 by EOX (2016 layer only).
+   Night view: NASA Black Marble 2016 from NASA GIBS.
+   Place names: Natural Earth (public domain) and GeoNames (CC BY 4.0), drawn in Jost from bundled font files. */
+(function(){
+var CFG=window.VV_GLOBE2||{}, HOST=document.getElementById(CFG.mount||'vv-globe2'); if(!HOST||HOST.__vv) return; HOST.__vv=1;
+var T0=performance.now(), Q=new URLSearchParams(location.search), DEBUG=Q.has('debug');
+function num(k,d){ return Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):(CFG[k]!=null?CFG[k]:d); }
+var BASE=(CFG.base||'').replace(/\/?$/,'/'), DURL=CFG.data||(BASE+'data/destinations.json'), CDCU=CFG.cdc||(BASE+'data/cdc.json'), HI=CFG.hi||(BASE+'data/hi.json'), PLACES=CFG.places||(BASE+'proto/places.json'), TOWNS=CFG.towns||(BASE+'proto/towns/');
+var LIB=CFG.lib||'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
+var FAR=CFG.far||(BASE+'proto/tiles/far/{z}/{x}/{y}.webp'), CLOUDS=CFG.cloudTiles||(BASE+'proto/tiles/clouds/{z}/{x}/{y}.webp'), FONTS=CFG.fonts||(BASE+'proto/fonts/');
+// Outside tile services, tried in order; the first whose top tile loads is used. Only the 2016 Sentinel-2 cloudless layer is listed.
+var BM=CFG.bm||[
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg'];
+var S2=CFG.s2||[
+  'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',
+  'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2016_3857/default/g/{z}/{y}/{x}.jpg'];
+var NIGHT=CFG.night||[
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/2012-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg'];
+// Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
+var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
+var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1);
+var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
+var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var PERF=window.__g2={t:{},long:[],tiles:{far:0,clouds:0,bm:0,s2:0,night:0},src:{},err:[]};
+
+// Label fonts must be declared on the page itself (not inside the widget) for the map to draw with them.
+var UR1='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+var UR2='U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF';
+function ff(name,w,file,ur){ return '@font-face{font-family:"'+name+'";font-weight:'+w+';font-display:swap;src:url('+FONTS+file+') format("woff2");unicode-range:'+ur+'}\n'; }
+var fst=document.createElement('style'); fst.textContent=ff('Jost Medium',500,'jost-latin-500-normal.woff2',UR1)+ff('Jost Medium',500,'jost-latin-ext-500-normal.woff2',UR2)+ff('Jost Semibold',600,'jost-latin-600-normal.woff2',UR1)+ff('Jost Semibold',600,'jost-latin-ext-600-normal.woff2',UR2); document.head.appendChild(fst);
+if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement('link'); fl.rel='stylesheet'; fl.setAttribute('data-vv-font','1'); fl.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap'; document.head.appendChild(fl); }
+
+var ROOT=HOST.attachShadow({mode:'open'});
+ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
+var $=function(i){ return ROOT.getElementById(i); };
+var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), hint=$('hint'), dbg=$('dbg');
+if(DEBUG) dbg.style.display='block';
+rim.style.background='radial-gradient(circle closest-side,rgba(3,11,20,0) 62%,rgba(3,11,20,'+(RIM*0.45).toFixed(3)+') 80%,rgba(3,11,20,'+RIM+') 87.6%,rgba(120,168,255,'+GLOW+') 89.4%,rgba(120,168,255,'+(GLOW*0.42).toFixed(3)+') 93%,rgba(120,168,255,0) 100%)';
+function showFallback(e){ PERF.err.push(String(e)); try{ $('fallback').style.display='flex'; ROOT.querySelector('.zoom').style.display='none'; $('key').style.display='none'; $('views').style.display='none'; $('chips').style.display='none'; $('night').style.display='none'; }catch(x){} window.__err=String(e); }
+
+// Size: the globe fills about 84% of the smaller side of its panel, the same as the current homepage globe.
+var W=stage.clientWidth, H=stage.clientHeight, D=CFG.diameter||Math.round(Math.min(W,H)*0.84), Z0=Math.log2(D/KD);
+var small=D*(window.devicePixelRatio||1)<=900;
+still.style.width=still.style.height=(D*1.25)+'px';
+// The current homepage globe measures distance as "altitude" (globe radii above the surface). These convert it to and from map zoom,
+// so every stored view (regions, country flights, the tour) lands at the same apparent size as before.
+function zoomOf(a){ return Math.log2((Math.min(W,H)/0.4663)/Math.sqrt((1+a)*(1+a)-1)/KD); }
+function altOf(z){ var k=(Math.min(W,H)/0.4663)/(KD*Math.pow(2,z)); return Math.sqrt(1+k*k)-1; }
+// Stars: fine, sparse and still. They sit above the globe picture but are masked out over the disc and its glow, so none is ever drawn on the globe.
+function starMask(d){ var r=d/0.885/2*0.972, m='radial-gradient(circle '+(r+26).toFixed(1)+'px at 50% 50%,transparent '+r.toFixed(1)+'px,#000 '+(r+26).toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; stars.style.visibility=d>Math.hypot(W,H)?'hidden':'visible'; }
+function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=stage.clientWidth, h=stage.clientHeight; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
+  var g=stars.getContext('2d'), seed=20261201, n=Math.round(w*h/2600*STARS); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+  g.scale(dpr,dpr); for(var i=0;i<n;i++){ var x=rnd()*w, y=rnd()*h, m=rnd(), big=m>0.94, r=big?0.9+rnd()*0.4:0.4+rnd()*0.4, a=big?0.7+rnd()*0.25:0.25+rnd()*0.4, t=rnd();
+    g.fillStyle=t<0.15?'rgba(212,185,124,'+a+')':t<0.4?'rgba(190,212,255,'+a+')':'rgba(244,241,234,'+a+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill();
+    if(big){ g.fillStyle='rgba(200,218,255,'+(a*0.14).toFixed(3)+')'; g.beginPath(); g.arc(x,y,r*2.6,0,6.2832); g.fill(); } }
+  stars.classList.add('on'); }
+function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); }
+rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); });
+still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
+still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
+var stillAt=performance.now();
+
+function probe(list,cb){ var i=0; (function next(){ if(i>=list.length){ cb(null); return; } var u=list[i++], im=new Image(), done=false;
+  var to=setTimeout(function(){ if(!done){ done=true; next(); } },4000);
+  im.crossOrigin='anonymous'; im.onload=function(){ if(done) return; done=true; clearTimeout(to); cb(u); }; im.onerror=function(){ if(done) return; done=true; clearTimeout(to); next(); };
+  im.src=u.replace('{z}','0').replace('{y}','0').replace('{x}','0'); })(); }
+function getJSON(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error(u+' '+r.status); return r.json(); }); }
+// Shapes that cross the 180-degree line are made continuous in longitude so they draw correctly.
+function unwrap(g){ function ring(r){ var off=0, prev=null, out=r.map(function(p){ var x=p[0]; if(prev!=null){ if(x-prev>180) off-=360; else if(x-prev<-180) off+=360; } prev=x; return [x+off,p[1]]; }); var mn=Infinity; out.forEach(function(p){ if(p[0]<mn) mn=p[0]; }); if(mn<-180) out.forEach(function(p){ p[0]+=360; }); return out; }
+  if(!g) return g; if(g.type==='Polygon') return {type:g.type,coordinates:g.coordinates.map(ring)}; if(g.type==='MultiPolygon') return {type:g.type,coordinates:g.coordinates.map(function(p){ return p.map(ring); })}; return g; }
+// Waits until the page has drawn a few quick frames in a row, so nothing visible starts during a busy moment.
+function quiet(cb,max){ var ok=0, t=performance.now(), t0=t; (function f(now){ var d=now-t; t=now; ok=d<24?ok+1:0; if(ok>=3||now-t0>(max||1500)) cb(); else requestAnimationFrame(f); })(t); }
+
+var fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('500 16px "Jost Medium"'),document.fonts.load('600 16px "Jost Semibold"')]).catch(function(){}):Promise.resolve();
+var fontsSoon=Promise.race([fontsReady,new Promise(function(r){ setTimeout(r,800); })]);
+// Which outside tile addresses work is remembered for a week, so only the first visit has to test them.
+var SRC=null; try{ var cs=JSON.parse(localStorage.getItem('g2src')||'null'); if(cs&&Date.now()-cs.t<6048e5&&(cs.bm||cs.s2)&&!Q.has('reprobe')) SRC=cs; }catch(e){}
+var pOut=(CFG.bm||CFG.s2)?null:SRC; pOut=pOut?Promise.resolve(pOut):Promise.all([new Promise(function(r){ probe(BM,r); }),new Promise(function(r){ probe(S2,r); })]).then(function(a){ var o={bm:a[0],s2:a[1],t:Date.now()}; try{ if(o.bm||o.s2) localStorage.setItem('g2src',JSON.stringify(o)); }catch(e){} return o; });
+
+// Two things load side by side: the data (which starts the interface) and the map engine (which starts the globe).
+// Whichever arrives second links the two. Neither waits for the other to draw what it can.
+var VVJ=null, CDCJ=null, UI=null, ENG=null, linked=false, liveDone=false;
+function link(){ if(linked||!UI||!ENG) return; linked=true; UI.setGlobe(ENG.api); ENG.tryAdd(); if(liveDone) UI.live(); }
+var pData=Promise.all([getJSON(DURL),getJSON(CDCU).catch(function(){ return null; })]).then(function(a){ VVJ=a[0]; CDCJ=a[1]; PERF.t.data=Math.round(performance.now()-T0); uiStart(); link(); });
+pData.catch(function(e){ showFallback(e); });
+var pLib=import(/* webpackIgnore: true */ LIB);
+pLib.then(function(m){ start(m.default||m); link(); }).catch(function(e){ showFallback(e); });
+
+function start(ml){
+  PERF.t.libs=Math.round(performance.now()-T0);
+  var bmUrl=null, s2Url=null, nightUrl=null, nightOn=false, nightState=0;
+  var TS=HD?128:256;   // outside tiles are drawn at their standard size to keep the number of requests down (?hd doubles the detail and quadruples the requests)
+  var bmIn=FAROUT, farOp=1, cloudK=1;
+  // Far view: one fixed level of our own tiles over the whole disc, so it is evenly sharp everywhere.
+  var sources={far:{type:'raster',tiles:[FAR],tileSize:128,minzoom:0,maxzoom:3}}, layers=[{id:'far',type:'raster',source:'far',paint:{'raster-fade-duration':0,'raster-opacity':1}}];
+  function cloudOp(){ return ['interpolate',['linear'],['zoom'],2.6,CLOUD*cloudK,4.2,0]; }
+  if(CLOUD>0){ sources.cl={type:'raster',tiles:[CLOUDS],tileSize:128,minzoom:0,maxzoom:2};
+    layers.push({id:'cl',type:'raster',source:'cl',maxzoom:4.3,paint:{'raster-fade-duration':0,'raster-opacity':cloudOp()}}); }
+  var maxZ=4.5, minZ=Math.max(0.3,Z0-0.5);
+  function under(){ return map.getLayer('cl')?'cl':(map.getLayer('c-fill')?'c-fill':undefined); }
+  // The outside imagery (NASA GIBS, then Sentinel-2) is added once we know which addresses answer. Nothing at the first view needs it.
+  function addOutside(o){ if(!o) return; bmUrl=o.bm||null; s2Url=o.s2||null; PERF.src={bm:bmUrl,s2:s2Url}; if(!bmUrl&&!s2Url) return;
+    var before=map.getLayer('night')?'night':under(), bmOut=s2Url?S2IN+1.05:24;
+    if(bmUrl){ map.addSource('bm',{type:'raster',tiles:[bmUrl],tileSize:TS,maxzoom:8});
+      map.addLayer({id:'bm',type:'raster',source:'bm',minzoom:bmIn-0.3,maxzoom:bmOut,paint:{'raster-fade-duration':200,'raster-opacity':['interpolate',['linear'],['zoom'],bmIn,0,bmIn+0.6,1],'raster-contrast':GR.bm.c,'raster-saturation':GR.bm.s,'raster-brightness-max':GR.bm.b}},before); }
+    if(s2Url){ var s2a=bmUrl?S2IN:bmIn; map.addSource('s2',{type:'raster',tiles:[s2Url],tileSize:TS,maxzoom:14});
+      map.addLayer({id:'s2',type:'raster',source:'s2',minzoom:s2a-0.3,paint:{'raster-fade-duration':200,'raster-opacity':['interpolate',['linear'],['zoom'],s2a,0,s2a+(bmUrl?1:0.6),1],'raster-contrast':GR.s2.c,'raster-saturation':GR.s2.s,'raster-brightness-max':GR.s2.b}},before); }
+    farOp=['interpolate',['linear'],['zoom'],bmIn,1,bmIn+0.6,0]; if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp);
+    if(nightOn||flying){ ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','none'); }); }
+    maxZ=s2Url?MAXZ:7; if(!nightOn) map.setMaxZoom(maxZ); }
+  function count(u){ var t=PERF.tiles; if(u.indexOf('/tiles/far/')>0) t.far++; else if(u.indexOf('/tiles/clouds/')>0) t.clouds++; else if(bmUrl&&u.indexOf(bmUrl.split('{z}')[0])===0) t.bm++; else if(s2Url&&u.indexOf(s2Url.split('{z}')[0])===0) t.s2++; else if(nightUrl&&u.indexOf(nightUrl.split('{z}')[0])===0) t.night++; }
+  var map=new ml.Map({container:mapEl,attributionControl:false,center:[START.lng,START.lat],zoom:Z0,minZoom:minZ,maxZoom:maxZ,
+    dragRotate:false,pitchWithRotate:false,touchPitch:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true},
+    transformRequest:function(u){ count(u); return {url:u}; },
+    style:{version:8,projection:{type:'globe'},sources:sources,layers:layers}});
+  pOut.then(function(o){ if(map.loaded()) addOutside(o); else map.once('load',function(){ addOutside(o); }); });
+  window.__g2map=map; if(map.touchZoomRotate) map.touchZoomRotate.disableRotation(); if(map.keyboard&&map.keyboard.disableRotation) map.keyboard.disableRotation();
+  map.getCanvas().style.touchAction='none';
+  map.on('error',function(e){ var m=String(e&&e.error&&e.error.message||e); if(PERF.err.length<20&&PERF.err.indexOf(m)<0) PERF.err.push(m); });
+
+  // Frame timing for the first 12 seconds, counted from the globe's first frame.
+  var lastF=performance.now(); (function tick(now){ var d=now-lastF; lastF=now; if(now-T0<12000){ if(d>50&&PERF.t.first) PERF.long.push([Math.round(now-T0),Math.round(d)]); requestAnimationFrame(tick); } })(lastF);
+
+  // Wheel: the same rule as the current homepage globe. The wheel zooms only after the globe has been clicked, so it never
+  // traps page scrolling. Trackpad pinch (which arrives as ctrl+wheel) and touch pinch always zoom. The hint shows once per visit.
+  var armed=false, hintT=null, hinted=false; try{ hinted=!!sessionStorage.getItem('g2hint'); }catch(e){}
+  mapEl.addEventListener('wheel',function(ev){ if(!armed&&!ev.ctrlKey){ ev.stopPropagation(); if(!hinted){ hinted=true; try{ sessionStorage.setItem('g2hint','1'); }catch(e){} hint.classList.add('on'); clearTimeout(hintT); hintT=setTimeout(function(){ hint.classList.remove('on'); },3000); } } else if(UI) UI.touched(); },true);
+  stage.addEventListener('pointerdown',function(ev){ if(ev.pointerType==='mouse'){ armed=true; hint.classList.remove('on'); } },true);
+  stage.addEventListener('mouseleave',function(){ armed=false; });
+  mapEl.addEventListener('pointerdown',function(){ if(UI) UI.touched(); },true);
+  map.on('dragend',function(){ if(UI) UI.nudgeIdle(); });
+  map.on('dblclick',function(){ if(UI) UI.dbl(); });
+
+  var flying=false, hiState=0, plState=0, dataAdded=false, loaded=false, took=false;
+  var dest=[], byId={}, bySlug={}, colC={}, colP={};
+  PERF.state=function(){ return {flying:flying,armed:armed,places:plState,hi:hiState,night:nightOn,data:dataAdded,linked:linked}; };
+  var HALO='rgba(4,18,31,0.92)';
+  // Key island names for the far view, so the open oceans do not read as empty. Listed in priority order: when two would touch, the later one is left out.
+  // Destinations (by slug) use their own name and open their card; the rest are a name and a dot only.
+  var OCEAN=['french-polynesia','fiji','new-zealand','papua-new-guinea','guam','samoa','solomon-islands','new-caledonia','tonga','cook-islands','vanuatu','palau','marshall-islands','kiribati','maldives','seychelles','mauritius','bermuda','cape-verde'];
+  var OCEANX=[['Hawaii',20.8,-156.9],['Galápagos',-0.62,-90.45],['Easter Island',-27.12,-109.36],['Azores',38.6,-28.0]];
+  var TAP=['n-sel','n-0','n-1','n-2','n-3','oc-n','oc-dot','oc-dot2','p-dot','c-fill'];
+  function cfeat(f){ var d=byId[f.id]; return {type:'Feature',geometry:unwrap(f.geometry),properties:{fid:f.id,has:d?1:0}}; }
+  function addData(){
+    dest=VVJ.dest; dest.forEach(function(d){ if(d.id) byId[d.id]=d; bySlug[d.s]=d; });
+    var fade=['interpolate',['linear'],['zoom'],2,1,7,0.55,10.5,0.22];
+    map.addSource('c',{type:'geojson',promoteId:'fid',data:{type:'FeatureCollection',features:VVJ.feats.map(cfeat)}});
+    // Colours come from the interface (one function per view), so the map always matches the key and the cards.
+    map.addLayer({id:'c-fill',type:'fill',source:'c',filter:['==',['get','has'],1],paint:{'fill-color':['to-color',['coalesce',['feature-state','col'],'rgba(0,0,0,0)']],'fill-opacity':fade}});
+    map.addLayer({id:'c-line',type:'line',source:'c',paint:{'line-color':['case',['==',['get','has'],1],'rgba(212,185,124,0.55)','rgba(255,255,255,0.12)'],'line-width':['interpolate',['linear'],['zoom'],1,0.5,8,1.2]}});
+    map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','fid'],''],paint:{'line-color':'#FFFFFF','line-width':1.6}});
+    map.addSource('arc',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'arc',type:'line',source:'arc',paint:{'line-color':'rgba(255,236,190,0.55)','line-width':1.3,'line-blur':0.6}});
+    var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
+    var pf=pts.map(function(d,i){ var o=OCEAN.indexOf(d.s); return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,rank:i,poly:d.poly?1:0,oc:o<0?-1:o+2,tiny:(d.ar||0)<0.001?1:0}}; });
+    map.addSource('ox',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}});
+    map.addSource('p',{type:'geojson',promoteId:'s',data:{type:'FeatureCollection',features:pf}});
+    map.addSource('st',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addSource('ct',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addSource('tw',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    var PC=['to-color',['coalesce',['feature-state','col'],'#D4B97C']];
+    map.addLayer({id:'p-dot',type:'circle',source:'p',filter:['==',['get','poly'],0],minzoom:1.6,paint:{'circle-radius':['interpolate',['linear'],['zoom'],2,2.5,6,5],'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
+    map.addLayer({id:'p-sel',type:'circle',source:'p',filter:['==',['get','s'],''],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,6,6,10],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#FFFFFF','circle-stroke-width':1.6}});
+    // States and provinces, then towns, then cities, then countries: layers higher in this list win when names would overlap.
+    map.addLayer({id:'st-n',type:'symbol',source:'st',minzoom:3.2,filter:['<=',['get','z'],['zoom']],
+      layout:{'text-field':['get','n'],'text-font':['Jost Medium'],'text-transform':'uppercase','text-letter-spacing':0.12,'text-size':['interpolate',['linear'],['zoom'],3.5,10,8,13,11,15],'text-padding':6,'symbol-sort-key':['get','z'],'text-max-width':7},
+      paint:{'text-color':'rgba(244,237,223,0.86)','text-halo-color':HALO,'text-halo-width':1.3,'text-halo-blur':0.6}});
+    map.addLayer({id:'tw-dot',type:'circle',source:'tw',minzoom:5.8,filter:['all',['==',['get','d'],1],['<=',['get','z'],['zoom']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],6,1.5,10,2.8],'circle-color':'#F4EDDF','circle-stroke-color':'#04121f','circle-stroke-width':1}});
+    map.addLayer({id:'tw-n',type:'symbol',source:'tw',minzoom:5.8,filter:['<=',['get','z'],['zoom']],
+      layout:{'text-field':['get','n'],'text-font':['Jost Medium'],'text-size':['interpolate',['linear'],['zoom'],6,11,10,13.5],'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':['case',['==',['get','d'],1],0.5,0],'text-justify':'auto','text-padding':5,'symbol-sort-key':['get','k'],'text-max-width':8},
+      paint:{'text-color':'rgba(255,255,255,0.94)','text-halo-color':HALO,'text-halo-width':1.3,'text-halo-blur':0.6}});
+    map.addLayer({id:'ct-dot',type:'circle',source:'ct',minzoom:3.2,filter:['<=',['get','z'],['zoom']],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,1.8,9,3.2],'circle-color':'#F4EDDF','circle-stroke-color':'#04121f','circle-stroke-width':1}});
+    map.addLayer({id:'ct-n',type:'symbol',source:'ct',minzoom:3.2,filter:['<=',['get','z'],['zoom']],
+      layout:{'text-field':['get','n'],'text-font':['Jost Medium'],'text-size':['interpolate',['linear'],['zoom'],3.5,11.5,9,14],'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':0.5,'text-justify':'auto','text-padding':4,'symbol-sort-key':['get','t'],'text-max-width':8},
+      paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.3,'text-halo-blur':0.6}});
+    map.addLayer({id:'oc-dot',type:'circle',source:'p',maxzoom:1.6,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],0]],paint:{'circle-radius':2.2,'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
+    map.addLayer({id:'oc-dot2',type:'circle',source:'p',maxzoom:4.1,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],1],['==',['get','tiny'],1]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,2.2,4,3],'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
+    map.addLayer({id:'ox-dot',type:'circle',source:'ox',maxzoom:5.2,paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,1.6,5,2.6],'circle-color':'#F4EDDF','circle-stroke-color':'#04121f','circle-stroke-width':1}});
+    var ocLay={'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1,10.5,2.2,11.5,4,13],'text-letter-spacing':0.02,'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':0.55,'text-justify':'auto','text-padding':3,'symbol-sort-key':['get','oc'],'text-max-width':7};
+    var ocPaint={'text-color':'rgba(255,255,255,0.92)','text-halo-color':HALO,'text-halo-width':1.4,'text-halo-blur':0.6};
+    map.addLayer({id:'ox-n',type:'symbol',source:'ox',maxzoom:5.2,layout:ocLay,paint:ocPaint});
+    map.addLayer({id:'oc-n',type:'symbol',source:'p',maxzoom:4.1,filter:['>=',['get','oc'],0],layout:ocLay,paint:ocPaint});
+    var off=['case',['==',['get','poly'],0],['literal',[0,-0.9]],['literal',[0,0]]];
+    [[0,12,0],[12,40,2.1],[40,100,3.1],[100,9999,4.1]].forEach(function(b,i){ map.addLayer({id:'n-'+i,type:'symbol',source:'p',minzoom:b[2],filter:['all',['>=',['get','rank'],b[0]],['<',['get','rank'],b[1]]],
+      layout:{'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1.5,12,5,15,9,18],'text-letter-spacing':0.02,'text-padding':5,'symbol-sort-key':['get','rank'],'text-max-width':8,'text-offset':off},
+      paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.5,'text-halo-blur':0.6}}); });
+    // The selected (or spotlit) country's name always shows, a little larger.
+    map.addLayer({id:'n-sel',type:'symbol',source:'p',filter:['==',['get','s'],''],
+      layout:{'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1.5,15,5,18,9,21],'text-letter-spacing':0.02,'text-padding':4,'text-max-width':8,'text-offset':off,'text-allow-overlap':true},
+      paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.8,'text-halo-blur':0.6}});
+    TAP.forEach(function(id){ map.on('mouseenter',id,function(){ map.getCanvas().style.cursor='pointer'; }); map.on('mouseleave',id,function(){ map.getCanvas().style.cursor=''; }); });
+    dataAdded=true; repaint();
+  }
+  // Paints the map from the interface's current view and selection. Only values that changed are sent to the map.
+  function repaint(){ if(!dataAdded||!UI) return; var foc=UI.foc();
+    dest.forEach(function(d){
+      if(d.id){ var c=UI.cap({id:d.id}); if(colC[d.id]!==c){ colC[d.id]=c; map.setFeatureState({source:'c',id:d.id},{col:c}); } }
+      if(d.c){ var s=UI.solid(d); if(colP[d.s]!==s){ colP[d.s]=s; map.setFeatureState({source:'p',id:d.s},{col:s}); } } });
+    map.setFilter('c-sel',['==',['get','fid'],(foc&&foc.poly&&foc.id)||'']);
+    map.setFilter('p-sel',['==',['get','s'],(foc&&!foc.poly&&foc.s)||'']);
+    map.setFilter('n-sel',['==',['get','s'],(foc&&foc.s)||'']);
+    // Clouds thin when a country is open, during the tour, or in a health view, so they never hide the map.
+    var k=(UI.sel()?0.2:(foc?0.55:1))*(UI.view()==='adv'?1:0.45)*(nightOn?0:1); if(k!==cloudK){ cloudK=k; if(map.getLayer('cl')) map.setPaintProperty('cl','raster-opacity',cloudOp()); } }
+  var CITYZ=[4,5,6,7];   // whole numbers: the map applies these per tile level, so a fraction rounds up anyway
+  function loadPlaces(){ if(plState||!map.getSource('st')) return; plState=1; getJSON(PLACES).then(function(P){
+      map.getSource('st').setData({type:'FeatureCollection',features:P.states.map(function(s){ return {type:'Feature',geometry:{type:'Point',coordinates:[s[2],s[1]]},properties:{n:s[0],z:s[3]}}; })});
+      map.getSource('ct').setData({type:'FeatureCollection',features:P.cities.map(function(c){ return {type:'Feature',geometry:{type:'Point',coordinates:[c[2],c[1]]},properties:{n:c[0],t:c[3],z:CITYZ[c[3]]||7}}; })}); plState=2; }).catch(function(){ plState=3; }); }
+  // Towns: larger ones in one file from zoom 5.8; smaller ones in 10-degree squares, fetched only for the area in view from zoom 6.8.
+  var twF=[], twMid=0, twCells={}, twT=null;
+  // Levels are whole numbers because the map applies them per tile level. Towns of 15,000+ carry a dot; smaller ones are a name only, so dense regions do not fill with dots.
+  function twPush(rows){ var big=0; rows.forEach(function(r){ if(r[3]===7.8) big++; }); var thin=big<600;   // in thinly settled squares the 5,000+ towns come in a level earlier
+    rows.forEach(function(r){ var t=r[3], z=t<=6?6:t<=7.2?7:(t===7.8&&thin)?7:8; twF.push({type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],z:z,k:t,d:t<=7.2?1:0}}); });
+    clearTimeout(twT); twT=setTimeout(function(){ var s=map.getSource('tw'); if(s) s.setData({type:'FeatureCollection',features:twF}); },120); }
+  function loadTowns(){ if(!map.getSource('tw')) return; var z=map.getZoom();
+    if(z>5.6&&!twMid){ twMid=1; getJSON(TOWNS+'mid.json').then(twPush).catch(function(){}); }
+    if(z<6.8) return; var b=map.getBounds(), la0=Math.max(0,Math.floor((b.getSouth()+90)/10)), la1=Math.min(17,Math.floor((b.getNorth()+90)/10)), lo0=Math.floor((b.getWest()+180)/10), lo1=Math.floor((b.getEast()+180)/10);
+    if((la1-la0+1)*(lo1-lo0+1)>6) return;
+    for(var a=la0;a<=la1;a++) for(var o=lo0;o<=lo1;o++){ var k=a+'_'+(((o%36)+36)%36); if(twCells[k]) continue; twCells[k]=1; getJSON(TOWNS+'c_'+k+'.json').then(twPush).catch(function(){}); } }
+  map.on('moveend',loadTowns);
+  function loadHi(){ if(hiState||!dataAdded) return; hiState=1; getJSON(HI).then(function(hi){ var s=map.getSource('c'); if(s) s.setData({type:'FeatureCollection',features:hi.map(cfeat)}); hiState=2; }).catch(function(){ hiState=3; }); }
+
+  // Handover: everything the live globe needs is added and drawn while it is still hidden. The fade itself does no work.
+  function takeover(){ if(took) return; took=true; PERF.t.first=Math.round(performance.now()-T0);
+    var wait=Math.max(0,1150-(performance.now()-stillAt));   // let the still finish easing in first
+    setTimeout(function(){ quiet(function(){ mapEl.classList.add('ready'); PERF.t.live=Math.round(performance.now()-T0);
+      setTimeout(function(){ still.style.visibility='hidden'; liveDone=true; if(linked) UI.live(); },900); }); },wait); }
+  // The map starts as soon as the engine is ready. Shading and names are added when the data arrives; if the data is slow,
+  // the handover goes ahead without them after a short wait and they are added afterwards.
+  function tryAdd(){ if(!loaded||!linked||dataAdded) return; fontsSoon.then(function(){ if(dataAdded) return; addData(); PERF.t.shade=Math.round(performance.now()-T0); }); }
+  map.on('load',function(){ loaded=true; tryAdd();
+    map.once('idle',function(){ PERF.t.tiles=Math.round(performance.now()-T0); if(dataAdded){ takeover(); return; }
+      var t=setTimeout(takeover,1200); pData.then(function(){ fontsSoon.then(function(){ setTimeout(function(){ clearTimeout(t); map.once('idle',takeover); setTimeout(takeover,900); },0); }); }); }); });
+  setTimeout(function(){ if(!took&&map.isStyleLoaded&&map.isStyleLoaded()) takeover(); },9000);
+
+  map.on('zoom',function(){ var z=map.getZoom(); rimSize(KD*Math.pow(2,z)); if(z>3) loadPlaces(); if(z>4.2) loadHi(); if(z>5.6&&!twMid) loadTowns(); });
+
+  // A long flight draws only the far tiles while it moves, then loads the detailed tiles once at the destination.
+  function flight(on){ if(nightOn) return; ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',on?'none':'visible'); });
+    if(on) map.setPaintProperty('far','raster-opacity',1); else map.once('idle',function(){ if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp); }); }
+  var flyN=0;
+  function flyTo(o,ms){ var n=++flyN; flying=true; flight(true); map.once('moveend',function(){ if(n!==flyN) return; flying=false; flight(false); }); map.flyTo(Object.assign(o,{duration:ms,curve:1.2,essential:true})); }
+
+  // Night view: NASA Black Marble (city lights), added the first time it is asked for. It covers the far and middle views;
+  // the day imagery and the zoom limit come back when it is switched off.
+  function setNight(on){ on=!!on; if(on===nightOn) return; nightOn=on;
+    function apply(){ if(!nightUrl){ nightOn=false; $('night').classList.remove('on'); $('night').setAttribute('aria-pressed','false'); $('night').textContent='Night view not available'; $('night').disabled=true; return; }
+      if(!map.getLayer('night')){ map.addSource('night',{type:'raster',tiles:[nightUrl],tileSize:256,maxzoom:8}); map.addLayer({id:'night',type:'raster',source:'night',paint:{'raster-fade-duration':250,'raster-opacity':0,'raster-opacity-transition':{duration:600},'raster-brightness-max':1,'raster-contrast':0.12}},under()); }
+      ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',nightOn?'none':'visible'); });
+      map.setPaintProperty('night','raster-opacity',nightOn?1:0);
+      map.setPaintProperty('far','raster-opacity',nightOn?0.16:(flying?1:farOp));
+      if(nightOn&&map.getZoom()>7.5) map.easeTo({zoom:7.5,duration:reduce?0:500}); map.setMaxZoom(nightOn?7.5:maxZ); repaint(); }
+    if(nightState===2||!on){ apply(); return; } if(nightState===1) return; nightState=1;
+    probe(NIGHT,function(u){ nightUrl=u; nightState=2; PERF.src.night=u; if(nightOn) apply(); }); }
+
+  // A pulsing ring marks the open country, as on the current globe.
+  var ringM=null, ringEl=document.createElement('div'); ringEl.className='vring'; ringEl.appendChild(document.createElement('i')); ringEl.appendChild(document.createElement('i'));
+  function ring(d){ if(ringM){ ringM.remove(); ringM=null; } if(!d||!d.c||reduce) return; try{ ringM=new ml.Marker({element:ringEl,anchor:'center'}).setLngLat([d.c[1],d.c[0]]).addTo(map); }catch(e){} }
+  function arc(a){ var s=map.getSource('arc'); if(!s) return; var f=[]; if(a&&a.length){ var r=Math.PI/180, la1=a[0].a*r, lo1=a[0].b*r, la2=a[0].c*r, lo2=a[0].d*r;
+      var dd=2*Math.asin(Math.sqrt(Math.pow(Math.sin((la2-la1)/2),2)+Math.cos(la1)*Math.cos(la2)*Math.pow(Math.sin((lo2-lo1)/2),2))), pts=[], prev=null;
+      for(var i=0;i<=48&&dd>0.001;i++){ var t=i/48, A=Math.sin((1-t)*dd)/Math.sin(dd), B=Math.sin(t*dd)/Math.sin(dd), x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2), y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2), z=A*Math.sin(la1)+B*Math.sin(la2);
+        var lo=Math.atan2(y,x)/r, la=Math.atan2(z,Math.sqrt(x*x+y*y))/r; if(prev!=null){ while(lo-prev>180) lo-=360; while(lo-prev<-180) lo+=360; } prev=lo; pts.push([lo,la]); }
+      if(pts.length>1) f.push({type:'Feature',geometry:{type:'LineString',coordinates:pts},properties:{}}); }
+    s.setData({type:'FeatureCollection',features:f}); }
+
+  map.on('click',function(e){ if(!dataAdded||!UI) return; var f=map.queryRenderedFeatures(e.point,{layers:TAP}); if(!f.length){ UI.nudgeIdle(); return; }
+    var p=f[0].properties, d=p.s?bySlug[p.s]:byId[p.fid]; if(d) UI.later(d,f[0].layer.type==='symbol'?'label':'tap'); });
+
+  // On a wide screen the country card sits over the right of the globe. While a card is open the view is centred in the part left clear.
+  function cardPad(){ if(!UI||!UI.sel()||window.innerWidth<760) return 0; var c=ROOT.querySelector('.sheet.open,.em.open'); if(!c) return 0; var o=stage.getBoundingClientRect().right-c.getBoundingClientRect().left; return o>40&&o<W*0.7?Math.round(o):0; }
+  // The interface drives the map through the same few calls it used on the previous globe.
+  var CTRL={autoRotate:false}, api={
+    pointOfView:function(p,ms){ if(!p){ var c=map.getCenter(); return {lat:c.lat,lng:c.lng,altitude:altOf(map.getZoom())}; }
+      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,zoomOf(p.altitude))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
+    controls:function(){ return CTRL; }, repaint:repaint,
+    ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
+    pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
+  ENG={api:api,tryAdd:tryAdd,night:setNight,
+    zoom:function(n){ map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
+
+  var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(KD*Math.pow(2,map.getZoom())); },150); });
+  if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms: '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
+}
+
+// ---------- the interface (from vv-globe.js) ----------
+function uiStart(){
+var DATA={vv:VVJ,cdc:CDCJ};
+/*UI_A*/
+// ---------- link to the map engine ----------
+var st=$('stage');
+$('zin').onclick=function(){ touched(); if(ENG) ENG.zoom(1); nudgeIdle(); };
+$('zout').onclick=function(){ touched(); if(ENG) ENG.zoom(-1); nudgeIdle(); };
+$('night').onclick=function(){ var on=!this.classList.contains('on'); this.classList.toggle('on',on); this.setAttribute('aria-pressed',on?'true':'false'); HOST.classList.toggle('night',on); touched(); if(ENG) ENG.night(on); track('globe_night_view',{on:on?1:0}); nudgeIdle(); };
+/*UI_REG*/
+var off=false;
+if('IntersectionObserver' in window){ new IntersectionObserver(function(en){ var vis=en[en.length-1].isIntersecting; if(vis!==off) return; off=!vis;
+    HOST.classList.toggle('away',off);
+    if(off){ stopSpot(); clearTimeout(idleT); } else if(!selected) nudgeIdle(); },{threshold:0.04}).observe(st); }
+UI={ setGlobe:function(g){ globe=g; repaint(); if(selected&&selected.c){ g.ringsData([selected]); g.pointOfView({lat:selected.c[0],lng:selected.c[1],altitude:flyAlt(selected)},0); } },
+  later:later, touched:touched, nudgeIdle:nudgeIdle, cap:capColor, solid:solid,
+  foc:function(){ return selected||spot; }, sel:function(){ return selected; }, view:function(){ return view; },
+  dbl:function(){ dblT=Date.now(); clearTimeout(tapT); },
+  live:function(){ if(!reduce&&!selected&&!off) idleT=setTimeout(startSpot,4200); } };
+window.__hold=function(){ stopSpot(); clearTimeout(idleT); };
+window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selected:selected&&selected.n,view:view,now:nowMode,events:EV.slice()}; };
+
+/*UI_C*/
+}
+})();
