@@ -1,4 +1,4 @@
-/* Vital Voyager globe prototype, round 3 (MapLibre GL JS, tiled imagery). Test page only.
+/* Vital Voyager globe prototype, round 4 (MapLibre GL JS, tiled imagery). Test page only.
    Mounts into <div id="vv-globe2">. Config: window.VV_GLOBE2 = { base: "<folder holding data/ and proto/>" }.
    Far view: our own tiles cut from NASA Blue Marble, plus a faint cloud layer (both bundled in proto/tiles).
    Middle view: NASA Blue Marble from NASA GIBS. Close view: Sentinel-2 cloudless 2016 by EOX (2016 layer only).
@@ -59,6 +59,8 @@ var css=ff('Jost Medium',500,'jost-latin-500-normal.woff2',UR1)+ff('Jost Medium'
 .g2-map .maplibregl-canvas{outline:none}
 .g2-rim{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(circle closest-side,rgba(3,11,20,0) 62%,rgba(3,11,20,${(RIM*0.45).toFixed(3)}) 80%,rgba(3,11,20,${RIM}) 87.6%,rgba(120,168,255,${GLOW}) 89.4%,rgba(120,168,255,${(GLOW*0.33).toFixed(3)}) 94%,rgba(120,168,255,0) 100%)}
 .g2-rim.on{opacity:1}
+.g2-stars{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
+.g2-stars.on{opacity:1}
 .g2-key{position:absolute;left:12px;top:12px;z-index:5;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;background:rgba(7,28,47,.82);border:1px solid rgba(179,144,76,.35);font-size:12px;color:#9FB0C0;opacity:0;transition:opacity .8s;backdrop-filter:blur(6px)}
 .g2-key.on{opacity:1}
 .g2-key b{font-weight:500;color:#F4EDDF}
@@ -105,7 +107,8 @@ key.appendChild(el('b',null,'Advisory level')); [1,2,3,4].forEach(function(n){ v
 var cx=el('button','g2-x','×'), ch=el('h3'), cc=el('span','g2-chip'), cd=el('div','g2-date'); cx.type='button'; cx.setAttribute('aria-label','Close'); card.setAttribute('aria-live','polite');
 card.appendChild(cx); card.appendChild(ch); card.appendChild(cc); card.appendChild(cd);
 credit.innerHTML='Imagery: NASA Blue Marble, NASA GIBS · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · Place names: Natural Earth, GeoNames';
-[still,mapEl,rim,key,zoom,card,hint].forEach(function(e){ stage.appendChild(e); });
+var stars=el('canvas','g2-stars'); stars.setAttribute('aria-hidden','true');
+[still,mapEl,stars,rim,key,zoom,card,hint].forEach(function(e){ stage.appendChild(e); });
 root.appendChild(intro); root.appendChild(stage); wrap.appendChild(root);
 HOST.textContent=''; HOST.appendChild(wrap);
 var phone=window.innerWidth<980; (phone?root:stage).appendChild(credit);
@@ -116,8 +119,16 @@ if(STILL){ intro.style.visibility='hidden'; zoom.style.display=key.style.display
 var W=stage.clientWidth, H=stage.clientHeight, D=CFG.diameter||Math.round(Math.min(W,H)*0.84), Z0=Math.log2(D/KD);
 var small=D*(window.devicePixelRatio||1)<=900;
 still.style.width=still.style.height=(D*1.25)+'px';
-function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; }
-rimSize(D); if(!STILL) requestAnimationFrame(function(){ rim.classList.add('on'); });
+// Stars: fine, sparse and still. They sit above the globe picture but are masked out over the disc and its glow, so none is ever drawn on the globe.
+function starMask(d){ var r=d/0.885/2*0.972, m='radial-gradient(circle '+(r+26).toFixed(1)+'px at 50% 50%,transparent '+r.toFixed(1)+'px,#000 '+(r+26).toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; stars.style.visibility=d>Math.hypot(W,H)?'hidden':'visible'; }
+function drawStars(){ if(STILL||num('stars',1)<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=stage.clientWidth, h=stage.clientHeight; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
+  var g=stars.getContext('2d'), seed=20261201, n=Math.round(w*h/2600*num('stars',1)); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+  g.scale(dpr,dpr); for(var i=0;i<n;i++){ var x=rnd()*w, y=rnd()*h, m=rnd(), big=m>0.94, r=big?0.9+rnd()*0.4:0.4+rnd()*0.4, a=big?0.7+rnd()*0.25:0.25+rnd()*0.4, t=rnd();
+    g.fillStyle=t<0.15?'rgba(212,185,124,'+a+')':t<0.4?'rgba(190,212,255,'+a+')':'rgba(244,241,234,'+a+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill();
+    if(big){ g.fillStyle='rgba(200,218,255,'+(a*0.14).toFixed(3)+')'; g.beginPath(); g.arc(x,y,r*2.6,0,6.2832); g.fill(); } }
+  stars.classList.add('on'); }
+function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); }
+rimSize(D); drawStars(); if(!STILL) requestAnimationFrame(function(){ rim.classList.add('on'); });
 still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 if(!STILL) still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
 var stillAt=performance.now();
@@ -200,7 +211,8 @@ function start(ml){
     map.addLayer({id:'c-line',type:'line',source:'c',paint:{'line-color':'rgba(212,185,124,0.55)','line-width':['interpolate',['linear'],['zoom'],1,0.5,8,1.2]}});
     map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','fid'],''],paint:{'line-color':'#FFFFFF','line-width':1.6}});
     var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
-    var pf=pts.map(function(d,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,l:d.l||0,rank:i,poly:d.poly?1:0}}; });
+    var pf=pts.map(function(d,i){ var o=OCEAN.indexOf(d.s); return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,l:d.l||0,rank:i,poly:d.poly?1:0,oc:o<0?-1:o+2,tiny:(d.ar||0)<0.001?1:0}}; });
+    map.addSource('ox',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}});
     map.addSource('p',{type:'geojson',data:{type:'FeatureCollection',features:pf}});
     map.addSource('st',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     map.addSource('ct',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -218,10 +230,22 @@ function start(ml){
     map.addLayer({id:'ct-n',type:'symbol',source:'ct',minzoom:3.2,filter:['<=',['get','z'],['zoom']],
       layout:{'text-field':['get','n'],'text-font':['Jost Medium'],'text-size':['interpolate',['linear'],['zoom'],3.5,11.5,9,14],'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':0.5,'text-justify':'auto','text-padding':4,'symbol-sort-key':['get','t'],'text-max-width':8},
       paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.3,'text-halo-blur':0.6}});
+    var LVC=['match',['get','l'],1,LV[1][1],2,LV[2][1],3,LV[3][1],4,LV[4][1],'#D4B97C'];
+    map.addLayer({id:'oc-dot',type:'circle',source:'p',maxzoom:1.6,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],0]],paint:{'circle-radius':2.2,'circle-color':LVC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
+    map.addLayer({id:'oc-dot2',type:'circle',source:'p',maxzoom:4.1,filter:['all',['>=',['get','oc'],0],['==',['get','poly'],1],['==',['get','tiny'],1]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,2.2,4,3],'circle-color':LVC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
+    map.addLayer({id:'ox-dot',type:'circle',source:'ox',maxzoom:5.2,paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,1.6,5,2.6],'circle-color':'#F4EDDF','circle-stroke-color':'#04121f','circle-stroke-width':1}});
+    var ocLay={'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1,10.5,2.2,11.5,4,13],'text-letter-spacing':0.02,'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':0.55,'text-justify':'auto','text-padding':3,'symbol-sort-key':['get','oc'],'text-max-width':7};
+    var ocPaint={'text-color':'rgba(255,255,255,0.92)','text-halo-color':HALO,'text-halo-width':1.4,'text-halo-blur':0.6};
+    map.addLayer({id:'ox-n',type:'symbol',source:'ox',maxzoom:5.2,layout:ocLay,paint:ocPaint});
+    map.addLayer({id:'oc-n',type:'symbol',source:'p',maxzoom:4.1,filter:['>=',['get','oc'],0],layout:ocLay,paint:ocPaint});
     [[0,12,0],[12,40,2.1],[40,100,3.1],[100,9999,4.1]].forEach(function(b,i){ map.addLayer({id:'n-'+i,type:'symbol',source:'p',minzoom:b[2],filter:['all',['>=',['get','rank'],b[0]],['<',['get','rank'],b[1]]],
       layout:{'text-field':['get','n'],'text-font':['Jost Semibold'],'text-size':['interpolate',['linear'],['zoom'],1.5,12,5,15,9,18],'text-letter-spacing':0.02,'text-padding':5,'symbol-sort-key':['get','rank'],'text-max-width':8,'text-offset':['case',['==',['get','poly'],0],['literal',[0,-0.9]],['literal',[0,0]]]},
       paint:{'text-color':'#FFFFFF','text-halo-color':HALO,'text-halo-width':1.5,'text-halo-blur':0.6}}); });
   }
+  // Key island names for the far view, so the open oceans do not read as empty. Listed in priority order: when two would touch, the later one is left out.
+  // Destinations (by slug) use their own name and open their card; the rest are a name and a dot only.
+  var OCEAN=['french-polynesia','fiji','new-zealand','papua-new-guinea','guam','samoa','solomon-islands','new-caledonia','tonga','cook-islands','vanuatu','palau','marshall-islands','kiribati','maldives','seychelles','mauritius','bermuda','cape-verde'];
+  var OCEANX=[['Hawaii',20.8,-156.9],['Gal\u00e1pagos',-0.62,-90.45],['Easter Island',-27.12,-109.36],['Azores',38.6,-28.0]];
   var CITYZ=[4,5,6,7];   // whole numbers: the map applies these per tile level, so a fraction rounds up anyway
   function loadPlaces(){ if(plState||!map.getSource('st')) return; plState=1; getJSON(PLACES).then(function(P){
       map.getSource('st').setData({type:'FeatureCollection',features:P.states.map(function(s){ return {type:'Feature',geometry:{type:'Point',coordinates:[s[2],s[1]]},properties:{n:s[0],z:s[3]}}; })});
@@ -271,9 +295,9 @@ function start(ml){
     var c=map.getCenter(), a=sel.c[0]*RAD, b=c.lat*RAD, dl=(sel.c[1]-c.lng)*RAD, ang=Math.acos(Math.max(-1,Math.min(1,Math.sin(a)*Math.sin(b)+Math.cos(a)*Math.cos(b)*Math.cos(dl))))/RAD;
     var view=Math.min(60,(Math.hypot(W,H)/2)/(KD*Math.pow(2,map.getZoom())/2)/RAD), own=Math.sqrt(sel.ar||0.0002)*45;
     if(ang>view+own) hide(); });
-  map.on('click',function(e){ if(!map.getLayer('c-fill')) return; var f=map.queryRenderedFeatures(e.point,{layers:['n-0','n-1','n-2','n-3','p-dot','c-fill']}); if(!f.length){ hide(); return; }
+  map.on('click',function(e){ if(!map.getLayer('c-fill')) return; var f=map.queryRenderedFeatures(e.point,{layers:['n-0','n-1','n-2','n-3','oc-n','oc-dot','oc-dot2','p-dot','c-fill']}); if(!f.length){ hide(); return; }
     var p=f[0].properties; show(p.s?bySlug[p.s]:byId[p.fid]); });
-  map.on('load',function(){ if(STILL) return; ['c-fill','p-dot','n-0','n-1','n-2','n-3'].forEach(function(id){ map.on('mouseenter',id,function(){ map.getCanvas().style.cursor='pointer'; }); map.on('mouseleave',id,function(){ map.getCanvas().style.cursor=''; }); }); });
+  map.on('load',function(){ if(STILL) return; ['c-fill','p-dot','oc-n','oc-dot','oc-dot2','n-0','n-1','n-2','n-3'].forEach(function(id){ map.on('mouseenter',id,function(){ map.getCanvas().style.cursor='pointer'; }); map.on('mouseleave',id,function(){ map.getCanvas().style.cursor=''; }); }); });
 
   zin.onclick=function(){ stopSpin(); map.zoomTo(Math.min(maxZ,map.getZoom()+1),{duration:reduce?0:350}); };
   zout.onclick=function(){ stopSpin(); map.zoomTo(Math.max(minZ,map.getZoom()-1),{duration:reduce?0:350}); };
