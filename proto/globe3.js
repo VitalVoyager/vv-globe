@@ -86,7 +86,12 @@ var fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts
 var fontsSoon=Promise.race([fontsReady,new Promise(function(r){ setTimeout(r,800); })]);
 // Which outside tile addresses work is remembered for a week, so only the first visit has to test them.
 var SRC=null; try{ var cs=JSON.parse(localStorage.getItem('g2src')||'null'); if(cs&&Date.now()-cs.t<6048e5&&(cs.bm||cs.s2)&&!Q.has('reprobe')) SRC=cs; }catch(e){}
-var pOut=(CFG.bm||CFG.s2)?null:SRC; pOut=pOut?Promise.resolve(pOut):Promise.all([new Promise(function(r){ probe(BM,r); }),new Promise(function(r){ probe(S2,r); })]).then(function(a){ var o={bm:a[0],s2:a[1],t:Date.now()}; try{ if(o.bm||o.s2) localStorage.setItem('g2src',JSON.stringify(o)); }catch(e){} return o; });
+// Self-hosted imagery (not switched on yet): window.VV_GLOBE2.pm = { bm: "<address of bluemarble.pmtiles>", s2: "<address of s2-2016.pmtiles>", night: "<blackmarble.pmtiles>", maxz: 10.5 }.
+// When it is set, no outside tile service is contacted.
+var PM=CFG.pm||null;
+function loadScript(u){ return new Promise(function(ok,no){ var e=document.createElement('script'); e.src=u; e.onload=ok; e.onerror=no; document.head.appendChild(e); }); }
+var pOut=(CFG.bm||CFG.s2||PM)?null:SRC; if(PM) pOut=loadScript(PM.lib||'https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js').then(function(){ return {bm:PM.bm?'pmtiles://'+PM.bm:null,s2:PM.s2?'pmtiles://'+PM.s2:null}; },function(){ return {bm:null,s2:null}; });
+else pOut=pOut?Promise.resolve(pOut):Promise.all([new Promise(function(r){ probe(BM,r); }),new Promise(function(r){ probe(S2,r); })]).then(function(a){ var o={bm:a[0],s2:a[1],t:Date.now()}; try{ if(o.bm||o.s2) localStorage.setItem('g2src',JSON.stringify(o)); }catch(e){} return o; });
 
 // Two things load side by side: the data (which starts the interface) and the map engine (which starts the globe).
 // Whichever arrives second links the two. Neither waits for the other to draw what it can.
@@ -110,15 +115,17 @@ function start(ml){
   var maxZ=4.5, minZ=Math.max(0.3,Z0-0.5);
   function under(){ return map.getLayer('cl')?'cl':(map.getLayer('c-fill')?'c-fill':undefined); }
   // The outside imagery (NASA GIBS, then Sentinel-2) is added once we know which addresses answer. Nothing at the first view needs it.
-  function addOutside(o){ if(!o) return; bmUrl=o.bm||null; s2Url=o.s2||null; PERF.src={bm:bmUrl,s2:s2Url}; if(!bmUrl&&!s2Url) return;
+  var pmOn=false; function pmReady(){ if(pmOn||!PM||!window.pmtiles) return; pmOn=true; ml.addProtocol('pmtiles',new window.pmtiles.Protocol().tile); }
+  function rsrc(u,mz){ return u.indexOf('pmtiles://')===0?{type:'raster',url:u,tileSize:TS}:{type:'raster',tiles:[u],tileSize:TS,maxzoom:mz}; }
+  function addOutside(o){ if(!o) return; pmReady(); bmUrl=o.bm||null; s2Url=o.s2||null; PERF.src={bm:bmUrl,s2:s2Url}; if(!bmUrl&&!s2Url) return;
     var before=map.getLayer('night')?'night':under(), bmOut=s2Url?S2IN+1.05:24;
-    if(bmUrl){ map.addSource('bm',{type:'raster',tiles:[bmUrl],tileSize:TS,maxzoom:8});
+    if(bmUrl){ map.addSource('bm',rsrc(bmUrl,8));
       map.addLayer({id:'bm',type:'raster',source:'bm',minzoom:bmIn-0.3,maxzoom:bmOut,paint:{'raster-fade-duration':200,'raster-opacity':['interpolate',['linear'],['zoom'],bmIn,0,bmIn+0.6,1],'raster-contrast':GR.bm.c,'raster-saturation':GR.bm.s,'raster-brightness-max':GR.bm.b}},before); }
-    if(s2Url){ var s2a=bmUrl?S2IN:bmIn; map.addSource('s2',{type:'raster',tiles:[s2Url],tileSize:TS,maxzoom:14});
+    if(s2Url){ var s2a=bmUrl?S2IN:bmIn; map.addSource('s2',rsrc(s2Url,14));
       map.addLayer({id:'s2',type:'raster',source:'s2',minzoom:s2a-0.3,paint:{'raster-fade-duration':200,'raster-opacity':['interpolate',['linear'],['zoom'],s2a,0,s2a+(bmUrl?1:0.6),1],'raster-contrast':GR.s2.c,'raster-saturation':GR.s2.s,'raster-brightness-max':GR.s2.b}},before); }
     farOp=['interpolate',['linear'],['zoom'],bmIn,1,bmIn+0.6,0]; if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp);
     if(nightOn||flying){ ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','none'); }); }
-    maxZ=s2Url?MAXZ:7; if(!nightOn) map.setMaxZoom(maxZ); }
+    maxZ=s2Url?(PM&&PM.maxz?PM.maxz:MAXZ):7; if(!nightOn) map.setMaxZoom(maxZ); }
   function count(u){ var t=PERF.tiles; if(u.indexOf('/tiles/far/')>0) t.far++; else if(u.indexOf('/tiles/clouds/')>0) t.clouds++; else if(bmUrl&&u.indexOf(bmUrl.split('{z}')[0])===0) t.bm++; else if(s2Url&&u.indexOf(s2Url.split('{z}')[0])===0) t.s2++; else if(nightUrl&&u.indexOf(nightUrl.split('{z}')[0])===0) t.night++; }
   var map=new ml.Map({container:mapEl,attributionControl:false,center:[START.lng,START.lat],zoom:Z0,minZoom:minZ,maxZoom:maxZ,
     dragRotate:false,pitchWithRotate:false,touchPitch:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true},
@@ -255,12 +262,13 @@ function start(ml){
   // the day imagery and the zoom limit come back when it is switched off.
   function setNight(on){ on=!!on; if(on===nightOn) return; nightOn=on;
     function apply(){ if(!nightUrl){ nightOn=false; $('night').classList.remove('on'); $('night').setAttribute('aria-pressed','false'); $('night').textContent='Night view not available'; $('night').disabled=true; return; }
-      if(!map.getLayer('night')){ map.addSource('night',{type:'raster',tiles:[nightUrl],tileSize:256,maxzoom:8}); map.addLayer({id:'night',type:'raster',source:'night',paint:{'raster-fade-duration':250,'raster-opacity':0,'raster-opacity-transition':{duration:600},'raster-brightness-max':1,'raster-contrast':0.12}},under()); }
+      if(!map.getLayer('night')){ map.addSource('night',rsrc(nightUrl,8)); map.addLayer({id:'night',type:'raster',source:'night',paint:{'raster-fade-duration':250,'raster-opacity':0,'raster-opacity-transition':{duration:600},'raster-brightness-max':1,'raster-contrast':0.12}},under()); }
       ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',nightOn?'none':'visible'); });
       map.setPaintProperty('night','raster-opacity',nightOn?1:0);
       map.setPaintProperty('far','raster-opacity',nightOn?0.16:(flying?1:farOp));
       if(nightOn&&map.getZoom()>7.5) map.easeTo({zoom:7.5,duration:reduce?0:500}); map.setMaxZoom(nightOn?7.5:maxZ); repaint(); }
     if(nightState===2||!on){ apply(); return; } if(nightState===1) return; nightState=1;
+    if(PM){ pOut.then(function(){ pmReady(); nightUrl=PM.night&&pmOn?'pmtiles://'+PM.night:null; nightState=2; if(nightOn) apply(); }); return; }
     probe(NIGHT,function(u){ nightUrl=u; nightState=2; PERF.src.night=u; if(nightOn) apply(); }); }
 
   // A pulsing ring marks the open country, as on the current globe.
