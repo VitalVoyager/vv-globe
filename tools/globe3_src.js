@@ -29,11 +29,16 @@ var NIGHT=CFG.night||[
 // Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
 var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
 var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1.4), STARB=num('starb',1.2), SUN=num('sun',0.6), SPACE=num('space',1), EDGE=num('edge',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the backdrop goes; edge: how far the backdrop and stars fade into the page at the box edges (0 = hard box)
+// Opening motion. spin: degrees a second the globe turns when idle (0 = still). tour: seconds of turning before the spotlight tour
+// makes its first move (tour=off: no automatic tour). fly: milliseconds a tour flight takes; chip and card flights take at least 45% of it.
+var SPIN=num('spin',2.5), TOUR=Q.get('tour')==='off'?-1:num('tour',8), FLY=Math.max(600,num('fly',3200)), HOLD=num('hold',650);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
 var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-var PERF=window.__g2={t:{},long:[],tiles:{far:0,clouds:0,bm:0,s2:0,night:0},src:{},err:[]};
+var PERF=window.__g2={t:{},long:[],lt:[],tiles:{far:0,clouds:0,bm:0,s2:0,night:0},src:{},err:[]};
+// Long tasks (script work over 50 ms that would hold up a frame), with the time they happened, for the debug panel.
+try{ new PerformanceObserver(function(l){ l.getEntries().forEach(function(e){ if(PERF.lt.length<60) PERF.lt.push([Math.round(e.startTime-T0),Math.round(e.duration)]); }); }).observe({entryTypes:['longtask']}); }catch(e){}
 
 // Label fonts must be declared on the page itself (not inside the widget) for the map to draw with them.
 var UR1='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
@@ -106,11 +111,11 @@ function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.
   stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
 function fitZoom(z,lat){ var diag=Math.hypot(W,H), zFit=zoomFor(Math.min(W,H)*0.86,lat), zFill=zoomFor(diag,lat); if(z<=zFit||z>=zFill) return z;
   return diam(z,lat)>diag*0.8?zFill:Math.min(z,zoomFor(D,lat)); }
-place(); rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); });
+place(); rimSize(D); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); requestAnimationFrame(drawStars); });   // the stars are drawn after the first paint, never before the still
 // The box can move when fonts arrive or the window changes; the backdrop follows it.
 function replace(){ if(place()){ drawStars(); } starMask(lastD||D); }
 if('ResizeObserver' in window) new ResizeObserver(function(){ W=stage.clientWidth; H=stage.clientHeight; replace(); }).observe(HOST); else window.addEventListener('resize',replace);
-still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
+still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); warm(); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
 var stillAt=performance.now();
 
@@ -124,6 +129,17 @@ function unwrap(g){ function ring(r){ var off=0, prev=null, out=r.map(function(p
   if(!g) return g; if(g.type==='Polygon') return {type:g.type,coordinates:g.coordinates.map(ring)}; if(g.type==='MultiPolygon') return {type:g.type,coordinates:g.coordinates.map(function(p){ return p.map(ring); })}; return g; }
 // Waits until the page has drawn a few quick frames in a row, so nothing visible starts during a busy moment.
 function quiet(cb,max){ var ok=0, t=performance.now(), t0=t; (function f(now){ var d=now-t; t=now; ok=d<24?ok+1:0; if(ok>=3||now-t0>(max||1500)) cb(); else requestAnimationFrame(f); })(t); }
+
+// While the engine downloads, fetch what the first view will need, so it is already in the browser's cache when the engine asks:
+// the engine's worker file, and the far and cloud tiles for the side of the globe that faces the viewer at the start.
+var warmed=false; function warm(){ if(warmed||num('warm',0)<=0) return; warmed=true;   // off by default: in simulation it did not help; ?warm=1 lets it be compared on a real connection var u=[], k=function(t,z,x,y){ return t.replace('{z}',z).replace('{x}',x).replace('{y}',y); };
+  if(/\.mjs$/.test(LIB)) u.push(LIB.replace(/\.mjs$/,'-worker.mjs'));
+  // These are exactly the tiles the engine asks for at the starting view (measured, the same on desktop and phone). If START changes, measure again.
+  [[0,0,4],[1,0,5],[2,0,5],[3,0,5],[4,0,3],[5,0,0],[6,0,0],[7,0,0]].forEach(function(c){ for(var y=c[1];y<=c[2];y++) u.push(k(FAR,3,c[0],y)); });
+  if(CLOUD>0) [[0,0,3],[1,0,3],[2,0,1],[3,0,0]].forEach(function(c){ for(var y=c[1];y<=c[2];y++) u.push(k(CLOUDS,2,c[0],y)); });
+  // Low priority, and only once the still picture has arrived, so they never hold up the still, the engine or the data.
+  u.forEach(function(a){ try{ fetch(a,{priority:'low'}).then(function(r){ return r.blob(); }).catch(function(){}); }catch(e){} }); }
+setTimeout(warm,600);
 
 var fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('500 16px "Jost Medium"'),document.fonts.load('600 16px "Jost Semibold"')]).catch(function(){}):Promise.resolve();
 var fontsSoon=Promise.race([fontsReady,new Promise(function(r){ setTimeout(r,800); })]);
@@ -190,10 +206,11 @@ function start(ml){
   stage.addEventListener('mouseleave',function(){ armed=false; });
   mapEl.addEventListener('pointerdown',function(){ if(UI) UI.touched(); },true);
   map.on('dragend',function(){ if(UI) UI.nudgeIdle(); });
+  map.on('moveend',function(e){ if(e&&e.originalEvent&&UI) UI.nudgeIdle(); });
   map.on('dblclick',function(){ if(UI) UI.dbl(); });
 
   var flying=false, hiState=0, plState=0, dataAdded=false, loaded=false, took=false;
-  var dest=[], byId={}, bySlug={}, colC={}, colP={};
+  var dest=[], byId={}, bySlug={}, colC={}, colP={}, lastFoc=null;
   PERF.state=function(){ return {flying:flying,armed:armed,places:plState,hi:hiState,night:nightOn,data:dataAdded,linked:linked}; };
   var HALO='rgba(4,18,31,0.92)';
   // Key island names for the far view, so the open oceans do not read as empty. Listed in priority order: when two would touch, the later one is left out.
@@ -209,7 +226,7 @@ function start(ml){
     // Colours come from the interface (one function per view), so the map always matches the key and the cards.
     map.addLayer({id:'c-fill',type:'fill',source:'c',filter:['==',['get','has'],1],paint:{'fill-color':['to-color',['coalesce',['feature-state','col'],'rgba(0,0,0,0)']],'fill-opacity':fade}});
     map.addLayer({id:'c-line',type:'line',source:'c',paint:{'line-color':['case',['==',['get','has'],1],'rgba(212,185,124,0.55)','rgba(255,255,255,0.12)'],'line-width':['interpolate',['linear'],['zoom'],1,0.5,8,1.2]}});
-    map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','fid'],''],paint:{'line-color':'#FFFFFF','line-width':1.6}});
+    map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','has'],1],paint:{'line-color':['case',['boolean',['feature-state','sel'],false],'rgba(255,255,255,1)','rgba(255,255,255,0)'],'line-width':1.6}});
     map.addSource('arc',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     map.addLayer({id:'arc',type:'line',source:'arc',paint:{'line-color':'rgba(255,236,190,0.55)','line-width':1.3,'line-blur':0.6}});
     var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
@@ -221,7 +238,7 @@ function start(ml){
     map.addSource('tw',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     var PC=['to-color',['coalesce',['feature-state','col'],'#D4B97C']];
     map.addLayer({id:'p-dot',type:'circle',source:'p',filter:['==',['get','poly'],0],minzoom:1.6,paint:{'circle-radius':['interpolate',['linear'],['zoom'],2,2.5,6,5],'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
-    map.addLayer({id:'p-sel',type:'circle',source:'p',filter:['==',['get','s'],''],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,6,6,10],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#FFFFFF','circle-stroke-width':1.6}});
+    map.addLayer({id:'p-sel',type:'circle',source:'p',filter:['==',['get','poly'],0],paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,6,6,10],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':['case',['boolean',['feature-state','sel'],false],'rgba(255,255,255,1)','rgba(255,255,255,0)'],'circle-stroke-width':1.6}});
     // States and provinces, then towns, then cities, then countries: layers higher in this list win when names would overlap.
     map.addLayer({id:'st-n',type:'symbol',source:'st',minzoom:3.2,filter:['<=',['get','z'],['zoom']],
       layout:{'text-field':['get','n'],'text-font':['Jost Medium'],'text-transform':'uppercase','text-letter-spacing':0.12,'text-size':['interpolate',['linear'],['zoom'],3.5,10,8,13,11,15],'text-padding':6,'symbol-sort-key':['get','z'],'text-max-width':7},
@@ -263,9 +280,10 @@ function start(ml){
     dest.forEach(function(d){
       if(d.id){ var c=UI.cap({id:d.id}); if(colC[d.id]!==c){ colC[d.id]=c; map.setFeatureState({source:'c',id:d.id},{col:c}); } }
       if(d.c){ var s=UI.solid(d); if(colP[d.s]!==s){ colP[d.s]=s; map.setFeatureState({source:'p',id:d.s},{col:s}); } } });
-    map.setFilter('c-sel',['==',['get','fid'],(foc&&foc.poly&&foc.id)||'']);
-    map.setFilter('p-sel',['==',['get','s'],(foc&&!foc.poly&&foc.s)||'']);
-    map.setFilter('n-sel',['==',['get','s'],(foc&&foc.s)||'']);
+    // The outline of the open country is switched by a per-country flag, which costs nothing; only its larger name needs the map to re-lay a layer.
+    if(foc!==lastFoc){ if(lastFoc){ if(lastFoc.id) map.setFeatureState({source:'c',id:lastFoc.id},{sel:false}); map.setFeatureState({source:'p',id:lastFoc.s},{sel:false}); }
+      if(foc){ if(foc.poly&&foc.id) map.setFeatureState({source:'c',id:foc.id},{sel:true}); else map.setFeatureState({source:'p',id:foc.s},{sel:true}); }
+      map.setFilter('n-sel',['==',['get','s'],(foc&&foc.s)||'']); lastFoc=foc; }
     // Clouds thin when a country is open, during the tour, or in a health view, so they never hide the map.
     var k=(UI.sel()?0.2:(foc?0.55:1))*(UI.view()==='adv'?1:0.45)*(nightOn?0:1); if(k!==cloudK){ cloudK=k; if(map.getLayer('cl')) map.setPaintProperty('cl','raster-opacity',cloudOp()); } }
   var CITYZ=[4,5,6,7];   // whole numbers: the map applies these per tile level, so a fraction rounds up anyway
@@ -287,16 +305,26 @@ function start(ml){
   function loadHi(){ if(hiState||!dataAdded) return; hiState=1; getJSON(HI).then(function(hi){ var s=map.getSource('c'); if(s) s.setData({type:'FeatureCollection',features:hi.map(cfeat)}); hiState=2; }).catch(function(){ hiState=3; }); }
 
   // Handover: everything the live globe needs is added and drawn while it is still hidden. The fade itself does no work.
+  // The live globe is first shown as a bare planet, exactly like the still, so the crossfade is invisible. The country shading, borders and
+  // names then fade in over it, and the slow turn eases in from rest at the same moment. Nothing starts, stops and restarts.
+  var DL=[], revealed=false;
+  function conceal(){ DL=[]; map.getStyle().layers.forEach(function(l){ if(l.type==='raster') return; var ps=l.type==='fill'?['fill-opacity']:l.type==='line'?['line-opacity']:l.type==='circle'?['circle-opacity','circle-stroke-opacity']:l.type==='symbol'?['text-opacity']:[];
+      ps.forEach(function(pn){ var v=map.getPaintProperty(l.id,pn); DL.push([l.id,pn,v===undefined?1:v]); map.setPaintProperty(l.id,pn+'-transition',{duration:0,delay:0}); map.setPaintProperty(l.id,pn,0); }); }); }
+  function reveal(ms){ if(revealed) return; revealed=true; DL.forEach(function(d){ map.setPaintProperty(d[0],d[1]+'-transition',{duration:ms,delay:0}); map.setPaintProperty(d[0],d[1],d[2]); }); }
   function takeover(){ if(took) return; took=true; PERF.t.first=Math.round(performance.now()-T0);
-    var wait=Math.max(0,1150-(performance.now()-stillAt));   // let the still finish easing in first
+    var wait=Math.max(0,HOLD-(performance.now()-stillAt));   // let the still finish easing in first
     setTimeout(function(){ quiet(function(){ mapEl.classList.add('ready'); PERF.t.live=Math.round(performance.now()-T0);
-      setTimeout(function(){ still.style.visibility='hidden'; liveDone=true; if(linked) UI.live(); },900); }); },wait); }
+      setTimeout(function(){ still.style.visibility='hidden'; if(dataAdded) reveal(900); liveDone=true; if(linked) UI.live(); },520); }); },wait); }
   // The map starts as soon as the engine is ready. Shading and names are added when the data arrives; if the data is slow,
   // the handover goes ahead without them after a short wait and they are added afterwards.
-  function tryAdd(){ if(!loaded||!linked||dataAdded) return; fontsSoon.then(function(){ if(dataAdded) return; addData(); PERF.t.shade=Math.round(performance.now()-T0); }); }
-  map.on('load',function(){ loaded=true; tryAdd();
-    map.once('idle',function(){ PERF.t.tiles=Math.round(performance.now()-T0); if(dataAdded){ takeover(); return; }
-      var t=setTimeout(takeover,1200); pData.then(function(){ fontsSoon.then(function(){ setTimeout(function(){ clearTimeout(t); map.once('idle',takeover); setTimeout(takeover,900); },0); }); }); }); });
+  function tryAdd(){ if(!loaded||!linked||dataAdded) return; fontsSoon.then(function(){ if(dataAdded) return; addData(); if(liveDone){ conceal(); requestAnimationFrame(function(){ reveal(900); }); } else conceal(); PERF.t.shade=Math.round(performance.now()-T0); }); }
+  // Shading and names are added as soon as the map's style is ready, so they are prepared while the first tiles are still arriving.
+  map.once('style.load',function(){ loaded=true; tryAdd(); });
+  map.on('load',function(){ if(!loaded){ loaded=true; tryAdd(); }
+    function go(){ PERF.t.tiles=Math.round(performance.now()-T0); takeover(); }
+    if(dataAdded){ if(map.loaded()&&!map.isMoving()) map.once('idle',go); else map.once('idle',go); map.triggerRepaint(); return; }
+    // The data is late: wait a little for it, then hand over as a bare planet; the shading fades in when it arrives.
+    var t=setTimeout(go,1200); pData.then(function(){ fontsSoon.then(function(){ setTimeout(function(){ clearTimeout(t); map.once('idle',go); map.triggerRepaint(); setTimeout(go,900); },0); }); }); });
   setTimeout(function(){ if(!took&&map.isStyleLoaded&&map.isStyleLoaded()) takeover(); },9000);
 
   map.on('move',function(){ rimSize(diam(map.getZoom(),map.getCenter().lat)); });
@@ -311,9 +339,23 @@ function start(ml){
     if(on){ map.setPaintProperty('far','raster-opacity',1); ['bm','s2'].forEach(fadeOut); fadeT=setTimeout(function(){ if(flying) ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','none'); }); },280); }
     else { ['bm','s2'].forEach(fadeIn); map.once('idle',function(){ if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp); }); } }
   var flyN=0;
-  function flyTo(o,ms){ var n=++flyN, c=map.getCenter(), far=Math.abs(o.zoom-map.getZoom())>1.2||Math.hypot(o.center[0]-c.lng,o.center[1]-c.lat)*Math.pow(2,map.getZoom())>260;   // a hop within the current view keeps its imagery
+  function ease(t){ return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+  function flyTo(o,ms){ var n=++flyN, c=map.getCenter(), dz=Math.abs(o.zoom-map.getZoom()), far=dz>1.2||Math.hypot(o.center[0]-c.lng,o.center[1]-c.lat)*Math.pow(2,map.getZoom())>260;   // a hop within the current view keeps its imagery
+    ms=Math.max(ms,FLY*0.45); spinV=0;
     if(far||flying){ flying=true; flight(true); }
-    map.once('moveend',function(){ if(n!==flyN) return; if(flying){ flying=false; flight(false); } }); map.flyTo(Object.assign(o,{duration:ms,curve:1.2,essential:true})); }
+    map.once('moveend',function(){ if(n!==flyN) return; if(flying){ flying=false; flight(false); } });
+    // Same distance from the globe: one eased turn, no dip. A change of distance: a gentle arc out and in.
+    if(dz<0.35) map.easeTo(Object.assign(o,{duration:ms,easing:ease,essential:true})); else map.flyTo(Object.assign(o,{duration:ms,curve:1.1,easing:ease,essential:true})); }
+
+  // The idle turn. Its speed eases towards a target, so it never starts or stops abruptly. It gives way to anything else that moves the
+  // globe, slows while the tour is showing a country, and runs only at the far view.
+  var spinWant=false, spinV=0, spinRAF=0, spinLast=0;
+  function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
+    var busy=flying||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.sel())&&map.getZoom()<Z0+0.9;
+    var target=ok?SPIN*(UI&&UI.foc()?0.3:1):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/1.3);
+    if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
+    if(spinWant||spinV>0.005) spinRAF=requestAnimationFrame(spinTick); }
+  function setSpin(on){ spinWant=!!on&&SPIN>0&&!reduce; if(spinWant&&!spinRAF){ spinLast=performance.now(); spinRAF=requestAnimationFrame(spinTick); } }
 
   // Night view: NASA Black Marble (city lights), added the first time it is asked for. It covers the far and middle views;
   // the day imagery and the zoom limit come back when it is switched off.
@@ -350,11 +392,11 @@ function start(ml){
     controls:function(){ return CTRL; }, repaint:repaint,
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
-  ENG={api:api,tryAdd:tryAdd,night:setNight,
+  ENG={api:api,tryAdd:tryAdd,night:setNight,spin:setSpin,
     zoom:function(n){ map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
 
   var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(diam(map.getZoom(),map.getCenter().lat)); },150); });
-  if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms: '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
+  if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms (first 12 s): '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\nlong tasks (when, ms): '+PERF.lt.length+(PERF.lt.length?' '+JSON.stringify(PERF.lt.slice(-8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
 }
 
 // ---------- the interface (from vv-globe.js) ----------
@@ -367,15 +409,18 @@ $('zin').onclick=function(){ touched(); if(ENG) ENG.zoom(1); nudgeIdle(); };
 $('zout').onclick=function(){ touched(); if(ENG) ENG.zoom(-1); nudgeIdle(); };
 $('night').onclick=function(){ var on=!this.classList.contains('on'); this.classList.toggle('on',on); this.setAttribute('aria-pressed',on?'true':'false'); HOST.classList.toggle('night',on); touched(); if(ENG) ENG.night(on); track('globe_night_view',{on:on?1:0}); nudgeIdle(); };
 /*UI_REG*/
+// When nobody is touching the globe it turns slowly; after a while the tour makes its first, unhurried move.
+function idleGo(){ clearTimeout(idleT); if(reduce||selected||nowMode) return; if(ENG) ENG.spin(true);
+  if(TOUR>=0) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },TOUR*1000); }
 var off=false;
 if('IntersectionObserver' in window){ new IntersectionObserver(function(en){ var vis=en[en.length-1].isIntersecting; if(vis!==off) return; off=!vis;
     HOST.classList.toggle('away',off);
-    if(off){ stopSpot(); clearTimeout(idleT); } else if(!selected) nudgeIdle(); },{threshold:0.04}).observe(st); }
+    if(off){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false); } else if(!selected) nudgeIdle(); },{threshold:0.04}).observe(st); }
 UI={ setGlobe:function(g){ globe=g; repaint(); if(selected&&selected.c){ g.ringsData([selected]); g.pointOfView({lat:selected.c[0],lng:selected.c[1],altitude:flyAlt(selected)},0); } },
   later:later, touched:touched, nudgeIdle:nudgeIdle, cap:capColor, solid:solid,
   foc:function(){ return selected||spot; }, sel:function(){ return selected; }, view:function(){ return view; },
   dbl:function(){ dblT=Date.now(); clearTimeout(tapT); },
-  live:function(){ if(!reduce&&!selected&&!off) idleT=setTimeout(startSpot,4200); } };
+  live:function(){ if(!reduce&&!selected&&!off) idleGo(); }, off:function(){ return off; } };
 window.__hold=function(){ stopSpot(); clearTimeout(idleT); };
 window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selected:selected&&selected.n,view:view,now:nowMode,events:EV.slice()}; };
 

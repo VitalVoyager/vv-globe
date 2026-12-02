@@ -27,3 +27,14 @@ It is used only on the staging test page `/globe-test`. The production globe is 
   `space` (how dark the backdrop goes, 0 = flat navy), `edge` (how far the backdrop and stars fade into the page around the box; 0 = hard box), `glow` and `rim` (atmosphere), `clouds`. Defaults from 2 Dec: stard 1.4, starb 1.2, sun 0.6.
 - The still pictures now have a transparent background so the space gradient shows behind them (captured with globe2.js `?still=1`, then cut to the disc).
 - The engine draws the globe larger away from the equator (1/cos latitude); all size sums (rim, stars, fit, chips, tour) now include it.
+
+## 2 Dec 2026 (later): opening sequence and load (scripts 0.11.0)
+- Opening: the live globe is first shown as a bare planet identical to the still, so the crossfade is invisible; shading, borders and names then
+  fade in, and a slow idle turn eases in from rest. The spotlight tour makes its first move only after `tour` seconds of turning.
+- Tunables: `spin` (degrees a second, default 2.5, 0 = no turn), `tour` (seconds before the tour's first move, default 8, `tour=off` = no automatic tour),
+  `fly` (milliseconds for a tour flight, default 3200; chip and card flights take at least 45% of it), `hold` (minimum milliseconds the still shows
+  before the crossfade, default 650), `warm=1` (fetch the first-view tiles early; off by default).
+- Load: shading and names are prepared while the first tiles arrive; cloud tiles are a quarter of their old size in bytes for the first view;
+  the engine's worker file is preloaded from the page header; stars are drawn after the first paint.
+- Selecting a country no longer makes the map rebuild its border layer (a per-country flag is used instead).
+- `?debug` now also lists long tasks (script work over 50 ms) with the time each happened.
