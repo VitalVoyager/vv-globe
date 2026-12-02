@@ -31,7 +31,7 @@ var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.ha
 var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1.4), STARB=num('starb',1.2), SUN=num('sun',0.6), SPACE=num('space',1), EDGE=num('edge',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the backdrop goes; edge: how far the backdrop and stars fade into the page at the box edges (0 = hard box)
 // Opening motion. spin: degrees a second the globe turns when idle (0 = still). tour: seconds of turning before the spotlight tour
 // makes its first move (tour=off: no automatic tour). fly: milliseconds a tour flight takes; chip and card flights take at least 45% of it.
-var SPIN=num('spin',2.5), TOUR=Q.get('tour')==='off'?-1:num('tour',8), FLY=Math.max(600,num('fly',3200)), HOLD=num('hold',650);
+var SPIN=num('spin',1.7), TOUR=Q.get('tour')==='off'?-1:num('tour',10), FLY=Math.max(600,num('fly',3200)), HOLD=num('hold',650);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
@@ -305,19 +305,18 @@ function start(ml){
   function loadHi(){ if(hiState||!dataAdded) return; hiState=1; getJSON(HI).then(function(hi){ var s=map.getSource('c'); if(s) s.setData({type:'FeatureCollection',features:hi.map(cfeat)}); hiState=2; }).catch(function(){ hiState=3; }); }
 
   // Handover: everything the live globe needs is added and drawn while it is still hidden. The fade itself does no work.
-  // The live globe is first shown as a bare planet, exactly like the still, so the crossfade is invisible. The country shading, borders and
-  // names then fade in over it, and the slow turn eases in from rest at the same moment. Nothing starts, stops and restarts.
-  var DL=[], revealed=false;
-  function conceal(){ DL=[]; map.getStyle().layers.forEach(function(l){ if(l.type==='raster') return; var ps=l.type==='fill'?['fill-opacity']:l.type==='line'?['line-opacity']:l.type==='circle'?['circle-opacity','circle-stroke-opacity']:l.type==='symbol'?['text-opacity']:[];
-      ps.forEach(function(pn){ var v=map.getPaintProperty(l.id,pn); DL.push([l.id,pn,v===undefined?1:v]); map.setPaintProperty(l.id,pn+'-transition',{duration:0,delay:0}); map.setPaintProperty(l.id,pn,0); }); }); }
-  function reveal(ms){ if(revealed) return; revealed=true; DL.forEach(function(d){ map.setPaintProperty(d[0],d[1]+'-transition',{duration:ms,delay:0}); map.setPaintProperty(d[0],d[1],d[2]); }); }
+  // Handover with no work in it. The live globe draws from the start underneath the still picture, which exactly covers it, so nothing is
+  // switched on at the handover. Once the finished globe (shading, borders and names) is ready underneath the still
+  // picture, which exactly covers it. The still then fades away over about a second, so the planet stays put while the shading and names
+  // appear to fade in. The fade is done by the browser's compositor alone: no script runs and nothing is redrawn while it happens.
   function takeover(){ if(took) return; took=true; PERF.t.first=Math.round(performance.now()-T0);
     var wait=Math.max(0,HOLD-(performance.now()-stillAt));   // let the still finish easing in first
-    setTimeout(function(){ quiet(function(){ mapEl.classList.add('ready'); PERF.t.live=Math.round(performance.now()-T0);
-      setTimeout(function(){ still.style.visibility='hidden'; if(dataAdded) reveal(900); liveDone=true; if(linked) UI.live(); },520); }); },wait); }
+    setTimeout(function(){ quiet(function(){ mapEl.classList.add('ready'); requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      still.classList.add('out'); PERF.t.live=Math.round(performance.now()-T0);
+      setTimeout(function(){ still.style.visibility='hidden'; liveDone=true; if(linked) UI.live(); },1200); }); }); }); },wait); }
   // The map starts as soon as the engine is ready. Shading and names are added when the data arrives; if the data is slow,
   // the handover goes ahead without them after a short wait and they are added afterwards.
-  function tryAdd(){ if(!loaded||!linked||dataAdded) return; fontsSoon.then(function(){ if(dataAdded) return; addData(); if(liveDone){ conceal(); requestAnimationFrame(function(){ reveal(900); }); } else conceal(); PERF.t.shade=Math.round(performance.now()-T0); }); }
+  function tryAdd(){ if(!loaded||!linked||dataAdded) return; fontsSoon.then(function(){ if(dataAdded) return; addData(); PERF.t.shade=Math.round(performance.now()-T0); }); }
   // Shading and names are added as soon as the map's style is ready, so they are prepared while the first tiles are still arriving.
   map.once('style.load',function(){ loaded=true; tryAdd(); });
   map.on('load',function(){ if(!loaded){ loaded=true; tryAdd(); }
@@ -341,7 +340,8 @@ function start(ml){
   var flyN=0;
   function ease(t){ return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
   function flyTo(o,ms){ var n=++flyN, c=map.getCenter(), dz=Math.abs(o.zoom-map.getZoom()), far=dz>1.2||Math.hypot(o.center[0]-c.lng,o.center[1]-c.lat)*Math.pow(2,map.getZoom())>260;   // a hop within the current view keeps its imagery
-    ms=Math.max(ms,FLY*0.45); spinV=0;
+    // Longer journeys take longer, so a flight a third of the way round the world is as unhurried as a short one.
+    var deg=Math.hypot(((o.center[0]-c.lng+540)%360)-180,o.center[1]-c.lat); ms=Math.round(Math.max(ms,FLY*0.45)*(1+Math.min(1,deg/120)*0.9)); api.lastMs=ms; spinV=0;
     if(far||flying){ flying=true; flight(true); }
     map.once('moveend',function(){ if(n!==flyN) return; if(flying){ flying=false; flight(false); } });
     // Same distance from the globe: one eased turn, no dip. A change of distance: a gentle arc out and in.
@@ -352,7 +352,7 @@ function start(ml){
   var spinWant=false, spinV=0, spinRAF=0, spinLast=0;
   function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
     var busy=flying||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.sel())&&map.getZoom()<Z0+0.9;
-    var target=ok?SPIN*(UI&&UI.foc()?0.3:1):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/1.3);
+    var target=ok?SPIN*(UI&&UI.foc()?0.3:1):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
     if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
     if(spinWant||spinV>0.005) spinRAF=requestAnimationFrame(spinTick); }
   function setSpin(on){ spinWant=!!on&&SPIN>0&&!reduce; if(spinWant&&!spinRAF){ spinLast=performance.now(); spinRAF=requestAnimationFrame(spinTick); } }
@@ -388,7 +388,7 @@ function start(ml){
   // The interface drives the map through the same few calls it used on the previous globe.
   var CTRL={autoRotate:false}, api={
     pointOfView:function(p,ms){ if(!p){ var c=map.getCenter(); return {lat:c.lat,lng:c.lng,altitude:altOf(map.getZoom(),c.lat)}; }
-      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,fitZoom(zoomOf(p.altitude,p.lat),p.lat))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
+      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,fitZoom(zoomOf(p.altitude,p.lat),p.lat))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; api.lastMs=0; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
     controls:function(){ return CTRL; }, repaint:repaint,
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };

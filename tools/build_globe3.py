@@ -44,14 +44,15 @@ button,a,input,summary{transition:background-color .15s ease,border-color .15s e
 button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 button:not(:disabled):hover{filter:brightness(1.1)}
 .views button:hover,.chips button:hover,.zoom button:hover,.night:hover{border-color:var(--gold2)}
-#globe{z-index:2;transition:opacity .5s ease;-webkit-mask-image:none;mask-image:none;overflow:hidden}
+#globe{z-index:1;transition:none;opacity:1;-webkit-mask-image:none;mask-image:none;overflow:hidden}
 #globe canvas{position:absolute;left:0;top:0;outline:none;touch-action:none}
 .maplibregl-canvas-container{position:absolute;inset:0;touch-action:none}
 .maplibregl-marker{position:absolute;top:0;left:0;will-change:transform;pointer-events:none}
 .maplibregl-canary{background-color:salmon}
 .maplibregl-control-container{display:none}
-.still{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%) scale(.965);opacity:0;transition:opacity .4s ease,transform .65s cubic-bezier(.2,.7,.2,1);pointer-events:none;user-select:none;max-width:none}
+.still{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%) scale(.965);opacity:0;transition:opacity .4s ease,transform .65s cubic-bezier(.2,.7,.2,1);pointer-events:none;user-select:none;max-width:none}
 .still.in{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.still.in.out{opacity:0;transition:opacity 1.1s ease}
 .stars{position:absolute;opacity:0;transition:opacity 1.4s ease}
 .stars.on{opacity:1}
 .rim{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
@@ -92,7 +93,9 @@ ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issue
 
 # Opening motion: the idle turn and the tour's timing are tunable, and touching the globe stops the turn.
 ui_a = sub1(ui_a, "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},2300);", "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},FLY);")
-ui_a = sub1(ui_a, "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },2400);", "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },FLY+100);")
+ui_a = sub1(ui_a, "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },2400);", "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },(globe.lastMs||FLY)+100);")
+# The tour visits near neighbours first and works its way round, so no early move crosses an ocean.
+ui_a = sub1(ui_a, "var SPOT=['Honduras','Italy','Japan','Kenya','Peru','Cambodia','Greece','Costa Rica','Morocco','Thailand','Iceland','South Africa','Mexico','New Zealand','India','Portugal']", "var SPOT=['Honduras','Costa Rica','Mexico','Peru','Morocco','Portugal','Iceland','Italy','Greece','Kenya','South Africa','India','Thailand','Cambodia','Japan','New Zealand']")
 ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(); else nudgeIdle(); },9000); }")
 ui_a = sub1(ui_a, "function touched(){ stopSpot(); clearTimeout(idleT);", "function touched(){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false);")
 

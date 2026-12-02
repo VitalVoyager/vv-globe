@@ -38,3 +38,9 @@ It is used only on the staging test page `/globe-test`. The production globe is 
   the engine's worker file is preloaded from the page header; stars are drawn after the first paint.
 - Selecting a country no longer makes the map rebuild its border layer (a per-country flag is used instead).
 - `?debug` now also lists long tasks (script work over 50 ms) with the time each happened.
+
+## 2 Dec 2026 (evening): calmer turn, work-free handover (scripts 0.12.0)
+- Idle turn default 1.7 degrees a second (`spin`), easing in over a few seconds. Tour first move after 10 s (`tour`).
+- Tour order now runs Honduras, Costa Rica, Mexico, Peru, Morocco, Portugal, Iceland, Italy, Greece, Kenya, South Africa, India, Thailand, Cambodia, Japan, New Zealand,
+  so early moves are short. Flights take longer the further they go (up to 1.9 times `fly`).
+- Handover: the live globe draws underneath the still from the start; the still then fades out (compositor only). No style changes run at the handover.
