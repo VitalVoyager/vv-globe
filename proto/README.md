@@ -21,3 +21,9 @@ It is used only on the staging test page `/globe-test`. The production globe is 
 - `proto/globe3.js` is built by `python3 tools/build_globe3.py` from `vv-globe.js` (the interface: cards, emergency card, views, region chips, countdown and checklist, recent-changes strip, search, analytics, `data-vv` hooks, `?c=` links) and `tools/globe3_src.js` (the MapLibre map engine from `globe2.js`). Do not edit `globe3.js` by hand.
 - The interface code is taken from `vv-globe.js` unchanged apart from three small patches listed in the build script, so both globes behave the same.
 - `globe2.js` is kept for regenerating the still pictures (`?still=1`).
+
+## 2 Dec 2026: space look and tightening (scripts 0.9.0)
+- Tunables in the page address: `stars` (0 hides, 1 default), `stard` (how many stars), `starb` (how bright), `sun` (lit-side shading, 0 off),
+  `space` (how dark the corners go, 0 = flat navy), `glow` and `rim` (atmosphere), `clouds`. Example: `?stard=1.5&starb=0.8&sun=0.7`.
+- The still pictures now have a transparent background so the space gradient shows behind them (captured with globe2.js `?still=1`, then cut to the disc).
+- The engine draws the globe larger away from the equator (1/cos latitude); all size sums (rim, stars, fit, chips, tour) now include it.

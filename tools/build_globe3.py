@@ -24,16 +24,23 @@ must(m, 'markup line has an unexpected shape')
 css, html = json.loads(m.group(1)), json.loads(m.group(2))
 
 html = sub1(html, '<div id="globe"></div>\n    <div class="labels" id="labels"></div>',
-  '<img id="still" class="still" alt="" decoding="async">\n    <div id="globe"></div>\n    <canvas id="stars" class="stars" aria-hidden="true"></canvas>\n    <div id="rim" class="rim"></div>\n'
+  '<img id="still" class="still" alt="" decoding="async">\n    <div id="globe"></div>\n    <div id="sun" class="sun"></div>\n    <canvas id="stars" class="stars" aria-hidden="true"></canvas>\n    <div id="rim" class="rim"></div>\n'
   '    <button class="night" id="night" type="button" aria-pressed="false" aria-label="Night view: city lights">Night</button>\n'
-  '    <div class="hint" id="hint">Click the globe, then scroll to zoom</div>\n    <pre class="dbg" id="dbg">starting</pre>')
+  '    <div class="hint" id="hint">Click the globe, then scroll to zoom</div>')
 html = sub1(html, '<p class="src" id="src"></p>',
-  '<p class="src" id="src"></p>\n  <p class="src cr">Imagery: NASA Blue Marble and Black Marble, NASA GIBS · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · Place names: Natural Earth, GeoNames</p>')
+  '<p class="src" id="src"></p>\n  <p class="src cr">Imagery: NASA Blue Marble and Black Marble, NASA GIBS · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · Place names: Natural Earth, GeoNames</p>\n  <pre class="dbg" id="dbg">starting</pre>')
 
 xcss = r"""
 :host{font-family:Jost,"Jost Medium",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .cd .n small{font-family:inherit}
-.stage{background:#071C2F;isolation:isolate}
+:host{--ink:#F4EDDF;font-weight:400}
+b,strong,th{font-weight:500}
+.stage{background:#071C2F;isolation:isolate;-webkit-clip-path:inset(0 round 20px);clip-path:inset(0 round 20px)}
+@media(max-width:979px){.stage{-webkit-clip-path:none;clip-path:none}}
+button,a,input,summary{transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,filter .15s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+button:not(:disabled):hover{filter:brightness(1.1)}
+.views button:hover,.chips button:hover,.zoom button:hover,.night:hover{border-color:var(--gold2)}
 #globe{z-index:2;transition:opacity .7s ease;-webkit-mask-image:none;mask-image:none;overflow:hidden}
 #globe canvas{position:absolute;left:0;top:0;outline:none;touch-action:none}
 .maplibregl-canvas-container{position:absolute;inset:0;touch-action:none}
@@ -46,12 +53,14 @@ xcss = r"""
 .stars.on{opacity:1}
 .rim{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
 .rim.on{opacity:1}
+.sun{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;display:none}
+.sun.on{display:block}
 .hint{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:999px;background:rgba(7,28,47,.9);border:1px solid rgba(179,144,76,.5);font-size:13px;color:var(--ink);opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap}
 .hint.on{opacity:1}
 .night{position:absolute;right:10px;top:12px;z-index:6;padding:8px 13px;border-radius:999px;border:1px solid rgba(179,144,76,.55);background:rgba(7,28,47,.92);color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}
 .night.on{background:var(--gold);color:var(--navy)}
 .night:disabled{opacity:.6;cursor:default}
-.dbg{display:none;position:absolute;left:12px;top:100px;z-index:9;max-width:330px;margin:0;font:11px/1.35 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.66);color:#cfe;padding:8px;border-radius:6px;white-space:pre-wrap;pointer-events:none}
+.dbg{display:none;grid-column:1/-1;margin:0 auto;max-width:760px;font:11px/1.4 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.4);color:#cfe;padding:10px 12px;border-radius:6px;white-space:pre-wrap}
 .src.cr{margin-top:-14px;font-size:11px;opacity:.85}
 .src.cr a{color:inherit}
 .date.home{color:var(--ink);font-size:15px}
@@ -81,11 +90,29 @@ ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issue
 r1 = src.index("  var REG=[[")
 r2 = src.index("$('chips').appendChild(b); });", r1) + len("$('chips').appendChild(b); });")
 ui_reg = src[r1:r2]
+# Europe sits far from the equator, where this engine draws the globe larger; a closer framing keeps the countries readable.
+ui_reg = sub1(ui_reg, "['Europe',50,12,0.75]", "['Europe',50,12,0.5]")
 ui_reg = sub1(ui_reg, "globe.pointOfView({lat:r[1],lng:r[2],altitude:r[3]},reduce?0:1200);", "if(globe) globe.pointOfView({lat:r[1],lng:r[2],altitude:r[3]},reduce?0:1200);")
 
 c1 = src.index("// Search: country names and well-known places.")
 c2 = src.index("\n", src.index("window.__open=function(n)"))
 ui_c = src[c1:c2]
+
+def brand(c):
+    out = []
+    for blk in re.split(r'(\{[^{}]*\})', c):
+        if blk.startswith('{') and 'Cormorant' in blk:
+            blk = re.sub(r'font-weight:(400|500)\b', 'font-weight:600', blk)
+            if 'font-weight' not in blk:
+                blk = blk[:-1] + ';font-weight:600}'
+        elif blk.startswith('{') and 'font-weight' in blk:
+            blk = re.sub(r'font-weight:(600|700|800|bold)\b', 'font-weight:500', blk)
+        out.append(blk)
+    c = ''.join(out)
+    for a, b in (('font-size:11.5px', 'font-size:12px'), ('font-size:12.5px', 'font-size:13px'), ('font-size:15.5px', 'font-size:15px')):
+        c = c.replace(a, b)
+    return c
+css = brand(css)
 
 for name, val in (('/*CSS*/', json.dumps(css)), ('/*XCSS*/', json.dumps(xcss)), ('/*HTML*/', json.dumps(html)), ('/*UI_A*/', ui_a), ('/*UI_REG*/', ui_reg), ('/*UI_C*/', ui_c)):
     must(tpl.count(name) == 1, 'template marker ' + name)

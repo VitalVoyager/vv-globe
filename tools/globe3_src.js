@@ -28,7 +28,8 @@ var NIGHT=CFG.night||[
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg'];
 // Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
 var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
-var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1);
+var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1), STARB=num('starb',1), SUN=num('sun',1), SPACE=num('space',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the corners go
+var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
 var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,14 +40,21 @@ var UR1='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-
 var UR2='U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF';
 function ff(name,w,file,ur){ return '@font-face{font-family:"'+name+'";font-weight:'+w+';font-display:swap;src:url('+FONTS+file+') format("woff2");unicode-range:'+ur+'}\n'; }
 var fst=document.createElement('style'); fst.textContent=ff('Jost Medium',500,'jost-latin-500-normal.woff2',UR1)+ff('Jost Medium',500,'jost-latin-ext-500-normal.woff2',UR2)+ff('Jost Semibold',600,'jost-latin-600-normal.woff2',UR1)+ff('Jost Semibold',600,'jost-latin-ext-600-normal.woff2',UR2); document.head.appendChild(fst);
-if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement('link'); fl.rel='stylesheet'; fl.setAttribute('data-vv-font','1'); fl.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap'; document.head.appendChild(fl); }
+if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement('link'); fl.rel='stylesheet'; fl.setAttribute('data-vv-font','1'); fl.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Jost:wght@400;500&display=swap'; document.head.appendChild(fl); }
 
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
 var $=function(i){ return ROOT.getElementById(i); };
-var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), hint=$('hint'), dbg=$('dbg');
+var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
-rim.style.background='radial-gradient(circle closest-side,rgba(3,11,20,0) 62%,rgba(3,11,20,'+(RIM*0.45).toFixed(3)+') 80%,rgba(3,11,20,'+RIM+') 87.6%,rgba(120,168,255,'+GLOW+') 89.4%,rgba(120,168,255,'+(GLOW*0.42).toFixed(3)+') 93%,rgba(120,168,255,0) 100%)';
+// Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
+stage.style.background='radial-gradient(circle at 50% 50%,#0B2742 0%,#071C2F '+(34-10*SPACE).toFixed(0)+'%,rgb('+Math.round(7-5*SPACE)+','+Math.round(28-21*SPACE)+','+Math.round(47-36*SPACE)+') 100%)';
+// Atmosphere: a darker limb just inside the disc edge and a soft blue glow outside it, stronger on the sunlit (upper-left) side.
+(function(){ var f=HALO*100, g=function(a){ return 'rgba(127,178,255,'+a.toFixed(3)+')'; }, k=function(a){ return 'rgba(3,11,20,'+a.toFixed(3)+')'; };
+  rim.style.background='radial-gradient(circle closest-side,'+k(0)+' '+(f*0.70).toFixed(1)+'%,'+k(RIM*0.45)+' '+(f*0.905).toFixed(1)+'%,'+k(RIM)+' '+(f*0.992).toFixed(1)+'%,'+g(GLOW*1.15)+' '+(f*1.008).toFixed(1)+'%,'+g(GLOW*0.5)+' '+(f+(100-f)*0.28).toFixed(1)+'%,'+g(GLOW*0.16)+' '+(f+(100-f)*0.6).toFixed(1)+'%,'+g(0)+' 100%)';
+  var m='linear-gradient(135deg,#000 22%,rgba(0,0,0,'+(1-0.5*Math.min(1,SUN)).toFixed(2)+') 88%)'; rim.style.webkitMaskImage=m; rim.style.maskImage=m;
+  // Sunlight: a touch of warmth on the lit side and a soft fall into shadow on the far side. It fades out as the view moves in.
+  sun.style.background='radial-gradient(circle at 31% 27%,rgba(255,246,228,'+(0.10*SUN).toFixed(3)+') 0%,rgba(255,246,228,0) 36%,rgba(2,8,18,0) 50%,rgba(2,8,18,'+(0.30*SUN).toFixed(3)+') 74%,rgba(2,8,18,'+(0.62*SUN).toFixed(3)+') 100%)'; })();
 function showFallback(e){ PERF.err.push(String(e)); try{ $('fallback').style.display='flex'; ROOT.querySelector('.zoom').style.display='none'; $('key').style.display='none'; $('views').style.display='none'; $('chips').style.display='none'; $('night').style.display='none'; }catch(x){} window.__err=String(e); }
 
 // Size: the globe fills about 84% of the smaller side of its panel, the same as the current homepage globe.
@@ -55,23 +63,32 @@ var small=D*(window.devicePixelRatio||1)<=900;
 still.style.width=still.style.height=(D*1.25)+'px';
 // The current homepage globe measures distance as "altitude" (globe radii above the surface). These convert it to and from map zoom,
 // so every stored view (regions, country flights, the tour) lands at the same apparent size as before.
-function zoomOf(a){ return Math.log2((Math.min(W,H)/0.4663)/Math.sqrt((1+a)*(1+a)-1)/KD); }
-function altOf(z){ var k=(Math.min(W,H)/0.4663)/(KD*Math.pow(2,z)); return Math.sqrt(1+k*k)-1; }
-// Stars: fine, sparse and still. They sit above the globe picture but are masked out over the disc and its glow, so none is ever drawn on the globe.
-function starMask(d){ var r=d/0.885/2*0.972, m='radial-gradient(circle '+(r+26).toFixed(1)+'px at 50% 50%,transparent '+r.toFixed(1)+'px,#000 '+(r+26).toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; stars.style.visibility=d>Math.hypot(W,H)?'hidden':'visible'; }
+// The map engine draws the globe larger the further the view centre is from the equator (by 1/cos of the latitude), so every size
+// calculation takes the centre latitude into account. KD was measured at the start latitude.
+var KD0=KD*Math.cos(START.lat*Math.PI/180);
+function cosLat(lat){ return Math.cos(Math.min(80,Math.abs(lat||0))*Math.PI/180); }
+function diam(z,lat){ return KD0*Math.pow(2,z)/cosLat(lat); }
+function zoomFor(d,lat){ return Math.log2(d*cosLat(lat)/KD0); }
+function zoomOf(a,lat){ return zoomFor((Math.min(W,H)/0.4663)/Math.sqrt((1+a)*(1+a)-1),lat); }
+function altOf(z,lat){ var k=(Math.min(W,H)/0.4663)/diam(z,lat); return Math.sqrt(1+k*k)-1; }
+// Stars: many faint ones, a few bright ones, a hint of colour. They are still, and are masked out over the disc and the bright part of
+// its glow, so none is ever drawn on the globe.
+function starMask(d){ var r0=d/2*1.02, r1=d/2*(1+(1/HALO-1)*0.55)+6, m='radial-gradient(circle '+r1.toFixed(1)+'px at 50% 50%,transparent '+r0.toFixed(1)+'px,#000 '+r1.toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; stars.style.visibility=d>Math.hypot(W,H)?'hidden':'visible'; }
 function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=stage.clientWidth, h=stage.clientHeight; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
-  var g=stars.getContext('2d'), seed=20261201, n=Math.round(w*h/2600*STARS); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
-  g.scale(dpr,dpr); for(var i=0;i<n;i++){ var x=rnd()*w, y=rnd()*h, m=rnd(), big=m>0.94, r=big?0.9+rnd()*0.4:0.4+rnd()*0.4, a=big?0.7+rnd()*0.25:0.25+rnd()*0.4, t=rnd();
-    g.fillStyle=t<0.15?'rgba(212,185,124,'+a+')':t<0.4?'rgba(190,212,255,'+a+')':'rgba(244,241,234,'+a+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill();
-    if(big){ g.fillStyle='rgba(200,218,255,'+(a*0.14).toFixed(3)+')'; g.beginPath(); g.arc(x,y,r*2.6,0,6.2832); g.fill(); } }
+  var g=stars.getContext('2d'), seed=20261202, n=Math.round(w*h/620*STARD*Math.min(2,STARS)); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+  g.scale(dpr,dpr); for(var i=0;i<n;i++){ var x=rnd()*w, y=rnd()*h, m=Math.pow(rnd(),5), t=rnd(), c=t<0.10?'255,222,170':t<0.30?'178,205,255':'240,242,248';   // m: most stars are faint, a few are bright
+    var r=0.34+m*0.95, a=Math.min(1,(0.15+m*0.85)*STARB);
+    if(m>0.5){ var gl=g.createRadialGradient(x,y,0,x,y,r*4.5); gl.addColorStop(0,'rgba('+c+','+Math.min(0.28,a*0.26).toFixed(3)+')'); gl.addColorStop(1,'rgba('+c+',0)'); g.fillStyle=gl; g.beginPath(); g.arc(x,y,r*4.5,0,6.2832); g.fill(); }
+    g.fillStyle='rgba('+c+','+a.toFixed(3)+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
   stars.classList.add('on'); }
 // Between "the whole disc fits" and "the disc fills the box" the box would cut the globe's edge in a straight line.
 // Flights never stop in that range (see fitZoom); while a hand zoom passes through it, the box edges fade out softly instead of cutting.
-function rimSize(d){ var s=d/0.885; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d);
+function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d);
+  sun.style.width=sun.style.height=d+'px'; var so=Math.max(0,Math.min(1,1.1-(Math.log2(d/D))/0.55)); sun.style.opacity=so.toFixed(3); sun.style.visibility=so>0?'visible':'hidden';
   stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
-function fitZoom(z){ var zFit=Math.log2(Math.min(W,H)*0.885/KD), diag=Math.hypot(W,H), zFill=Math.log2(diag/KD); if(z<=zFit||z>=zFill) return z;
-  return KD*Math.pow(2,z)>diag*0.8?zFill:Math.min(z,Math.max(Z0,zFit-0.07)); }
-rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); });
+function fitZoom(z,lat){ var diag=Math.hypot(W,H), zFit=zoomFor(Math.min(W,H)*0.86,lat), zFill=zoomFor(diag,lat); if(z<=zFit||z>=zFill) return z;
+  return diam(z,lat)>diag*0.8?zFill:Math.min(z,zoomFor(D,lat)); }
+rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); });
 still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
 var stillAt=performance.now();
@@ -206,7 +223,7 @@ function start(ml){
     var off=['case',['==',['get','poly'],0],['literal',[0,-0.9]],['literal',[0,0]]];
     // How many country names are in play at each distance, the same steps as the current homepage globe (largest countries first).
     // At region-chip distance every country is in play; names that would touch are still left out, larger countries winning.
-    var NT=[[0,10,0],[10,24,zoomOf(2.4)-0.03],[24,50,zoomOf(1.7)-0.03],[50,95,zoomOf(1.2)-0.03],[95,9999,zoomOf(0.8)-0.03]];
+    var NT=[[0,10,0],[10,24,zoomOf(2.4,50)-0.03],[24,50,zoomOf(1.7,50)-0.03],[50,95,zoomOf(1.2,50)-0.03],[95,9999,zoomOf(0.8,50)-0.03]]   // worked out for a view centred at 50 degrees, the furthest any region chip sits from the equator;
     TAP=['n-sel'].concat(NT.map(function(b,i){ return 'n-'+i; }),['oc-n','oc-dot','oc-dot2','p-dot','c-fill']);
     NT.map(function(b,i){ return [b,i]; }).reverse().forEach(function(q){ var b=q[0], i=q[1];   // added smallest first, so the largest countries sit on top and win
  map.addLayer({id:'n-'+i,type:'symbol',source:'p',minzoom:b[2],filter:['all',['>=',['get','rank'],b[0]],['<',['get','rank'],b[1]],['<',['get','oc'],0]],   // the ocean-list places keep their own name layer at every distance
@@ -261,13 +278,21 @@ function start(ml){
       var t=setTimeout(takeover,1200); pData.then(function(){ fontsSoon.then(function(){ setTimeout(function(){ clearTimeout(t); map.once('idle',takeover); setTimeout(takeover,900); },0); }); }); }); });
   setTimeout(function(){ if(!took&&map.isStyleLoaded&&map.isStyleLoaded()) takeover(); },9000);
 
-  map.on('zoom',function(){ var z=map.getZoom(); rimSize(KD*Math.pow(2,z)); if(z>3) loadPlaces(); if(z>4.2) loadHi(); if(z>5.6&&!twMid) loadTowns(); });
+  map.on('move',function(){ rimSize(diam(map.getZoom(),map.getCenter().lat)); });
+  map.on('zoom',function(){ var z=map.getZoom(); if(z>3) loadPlaces(); if(z>4.2) loadHi(); if(z>5.6&&!twMid) loadTowns(); });
 
   // A long flight draws only the far tiles while it moves, then loads the detailed tiles once at the destination.
-  function flight(on){ if(nightOn) return; ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',on?'none':'visible'); });
-    if(on) map.setPaintProperty('far','raster-opacity',1); else map.once('idle',function(){ if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp); }); }
+  // The detailed imagery fades out before it is switched off and fades back in on arrival, so nothing pops. Short hops keep it on.
+  var OPX={}, fadeT=null;
+  function fadeOut(id){ if(!map.getLayer(id)) return; if(!OPX[id]) OPX[id]=map.getPaintProperty(id,'raster-opacity'); map.setPaintProperty(id,'raster-opacity-transition',{duration:260,delay:0}); map.setPaintProperty(id,'raster-opacity',0); }
+  function fadeIn(id){ if(!map.getLayer(id)) return; map.setLayoutProperty(id,'visibility','visible'); map.setPaintProperty(id,'raster-opacity-transition',{duration:450,delay:0}); if(OPX[id]) map.setPaintProperty(id,'raster-opacity',OPX[id]); }
+  function flight(on){ if(nightOn) return; clearTimeout(fadeT);
+    if(on){ map.setPaintProperty('far','raster-opacity',1); ['bm','s2'].forEach(fadeOut); fadeT=setTimeout(function(){ if(flying) ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','none'); }); },280); }
+    else { ['bm','s2'].forEach(fadeIn); map.once('idle',function(){ if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp); }); } }
   var flyN=0;
-  function flyTo(o,ms){ var n=++flyN; flying=true; flight(true); map.once('moveend',function(){ if(n!==flyN) return; flying=false; flight(false); }); map.flyTo(Object.assign(o,{duration:ms,curve:1.2,essential:true})); }
+  function flyTo(o,ms){ var n=++flyN, c=map.getCenter(), far=Math.abs(o.zoom-map.getZoom())>1.2||Math.hypot(o.center[0]-c.lng,o.center[1]-c.lat)*Math.pow(2,map.getZoom())>260;   // a hop within the current view keeps its imagery
+    if(far||flying){ flying=true; flight(true); }
+    map.once('moveend',function(){ if(n!==flyN) return; if(flying){ flying=false; flight(false); } }); map.flyTo(Object.assign(o,{duration:ms,curve:1.2,essential:true})); }
 
   // Night view: NASA Black Marble (city lights), added the first time it is asked for. It covers the far and middle views;
   // the day imagery and the zoom limit come back when it is switched off.
@@ -299,15 +324,15 @@ function start(ml){
   function cardPad(){ if(!UI||!UI.sel()||window.innerWidth<760) return 0; var c=ROOT.querySelector('.sheet.open,.em.open'); if(!c) return 0; var o=stage.getBoundingClientRect().right-c.getBoundingClientRect().left; return o>40&&o<W*0.7?Math.round(o):0; }
   // The interface drives the map through the same few calls it used on the previous globe.
   var CTRL={autoRotate:false}, api={
-    pointOfView:function(p,ms){ if(!p){ var c=map.getCenter(); return {lat:c.lat,lng:c.lng,altitude:altOf(map.getZoom())}; }
-      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,fitZoom(zoomOf(p.altitude)))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
+    pointOfView:function(p,ms){ if(!p){ var c=map.getCenter(); return {lat:c.lat,lng:c.lng,altitude:altOf(map.getZoom(),c.lat)}; }
+      var o={center:[p.lng,p.lat],zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,fitZoom(zoomOf(p.altitude,p.lat),p.lat))),padding:{top:0,bottom:0,left:0,right:cardPad()}}; if(!ms||reduce) map.jumpTo(o); else flyTo(o,ms); return api; },
     controls:function(){ return CTRL; }, repaint:repaint,
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
   ENG={api:api,tryAdd:tryAdd,night:setNight,
     zoom:function(n){ map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
 
-  var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(KD*Math.pow(2,map.getZoom())); },150); });
+  var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(diam(map.getZoom(),map.getCenter().lat)); },150); });
   if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms: '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
 }
 
