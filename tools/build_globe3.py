@@ -24,7 +24,7 @@ must(m, 'markup line has an unexpected shape')
 css, html = json.loads(m.group(1)), json.loads(m.group(2))
 
 html = sub1(html, '<div id="globe"></div>\n    <div class="labels" id="labels"></div>',
-  '<img id="still" class="still" alt="" decoding="async">\n    <div id="globe"></div>\n    <div id="sun" class="sun"></div>\n    <canvas id="stars" class="stars" aria-hidden="true"></canvas>\n    <div id="rim" class="rim"></div>\n'
+   '<img id="still" class="still" alt="" decoding="async">\n    <div id="globe"></div>\n    <div id="sun" class="sun"></div>\n    <div id="rim" class="rim"></div>\n'
   '    <button class="night" id="night" type="button" aria-pressed="false" aria-label="Night view: city lights">Night</button>\n'
   '    <div class="hint" id="hint">Click the globe, then scroll to zoom</div>')
 html = sub1(html, '<p class="src" id="src"></p>',
@@ -35,7 +35,10 @@ xcss = r"""
 .cd .n small{font-family:inherit}
 :host{--ink:#F4EDDF;font-weight:400}
 b,strong,th{font-weight:500}
-.stage{background:#071C2F;isolation:isolate;-webkit-clip-path:inset(0 round 20px);clip-path:inset(0 round 20px)}
+:host{isolation:isolate}
+.bk{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.space{position:absolute}
+.stage{background:transparent;isolation:isolate;-webkit-clip-path:inset(0 round 20px);clip-path:inset(0 round 20px)}
 @media(max-width:979px){.stage{-webkit-clip-path:none;clip-path:none}}
 button,a,input,summary{transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,filter .15s ease}
 button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
@@ -49,7 +52,7 @@ button:not(:disabled):hover{filter:brightness(1.1)}
 .maplibregl-control-container{display:none}
 .still{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%) scale(.965);opacity:0;transition:opacity .5s ease,transform 1.1s cubic-bezier(.2,.7,.2,1);pointer-events:none;user-select:none;max-width:none}
 .still.in{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.stars{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
+.stars{position:absolute;opacity:0;transition:opacity 1.4s ease}
 .stars.on{opacity:1}
 .rim{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
 .rim.on{opacity:1}
@@ -113,6 +116,8 @@ def brand(c):
         c = c.replace(a, b)
     return c
 css = brand(css)
+
+html = sub1(html, '<div class="hero">', '<div class="bk" aria-hidden="true"><div id="space" class="space"></div><canvas id="stars" class="stars"></canvas></div>\n<div class="hero">')
 
 for name, val in (('/*CSS*/', json.dumps(css)), ('/*XCSS*/', json.dumps(xcss)), ('/*HTML*/', json.dumps(html)), ('/*UI_A*/', ui_a), ('/*UI_REG*/', ui_reg), ('/*UI_C*/', ui_c)):
     must(tpl.count(name) == 1, 'template marker ' + name)

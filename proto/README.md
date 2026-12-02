@@ -24,6 +24,6 @@ It is used only on the staging test page `/globe-test`. The production globe is 
 
 ## 2 Dec 2026: space look and tightening (scripts 0.9.0)
 - Tunables in the page address: `stars` (0 hides, 1 default), `stard` (how many stars), `starb` (how bright), `sun` (lit-side shading, 0 off),
-  `space` (how dark the corners go, 0 = flat navy), `glow` and `rim` (atmosphere), `clouds`. Example: `?stard=1.5&starb=0.8&sun=0.7`.
+  `space` (how dark the backdrop goes, 0 = flat navy), `edge` (how far the backdrop and stars fade into the page around the box; 0 = hard box), `glow` and `rim` (atmosphere), `clouds`. Defaults from 2 Dec: stard 1.4, starb 1.2, sun 0.6.
 - The still pictures now have a transparent background so the space gradient shows behind them (captured with globe2.js `?still=1`, then cut to the disc).
 - The engine draws the globe larger away from the equator (1/cos latitude); all size sums (rim, stars, fit, chips, tour) now include it.

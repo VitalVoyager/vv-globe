@@ -28,7 +28,7 @@ var NIGHT=CFG.night||[
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg'];
 // Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
 var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
-var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1), STARB=num('starb',1), SUN=num('sun',1), SPACE=num('space',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the corners go
+var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1.4), STARB=num('starb',1.2), SUN=num('sun',0.6), SPACE=num('space',1), EDGE=num('edge',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the backdrop goes; edge: how far the backdrop and stars fade into the page at the box edges (0 = hard box)
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
@@ -48,7 +48,20 @@ var $=function(i){ return ROOT.getElementById(i); };
 var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
 // Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
-stage.style.background='radial-gradient(circle at 50% 50%,#0B2742 0%,#071C2F '+(34-10*SPACE).toFixed(0)+'%,rgb('+Math.round(7-5*SPACE)+','+Math.round(28-21*SPACE)+','+Math.round(47-36*SPACE)+') 100%)';
+// The backdrop and the stars sit behind the whole widget, not inside the globe's box. They are full strength across the box and fade
+// into the page navy around it (behind the text column where there is room), so there is no visible rectangle: the planet sits in the page.
+var space=$('space'), EXT=0, OUT={l:0,t:0,r:0,b:0}, FD={l:0,t:0,r:0,b:0}, BOXW=0, BOXH=0;
+function place(){ var hr=HOST.getBoundingClientRect(), sr=stage.getBoundingClientRect(), w=sr.width, h=sr.height; if(!w||!h) return false;
+  EXT=Math.round(Math.max(0,0.34*Math.min(w,h)*EDGE)); var IN=Math.round(Math.max(0,0.06*Math.min(w,h)*Math.min(1,EDGE)));   // EXT: how far it may reach outside the box; IN: the part of the fade that is always inside it
+  var o={l:Math.max(0,Math.min(EXT,sr.left-hr.left)),t:Math.max(0,Math.min(EXT,sr.top-hr.top)),r:Math.max(0,Math.min(EXT,hr.right-sr.right)),b:Math.max(0,Math.min(EXT,hr.bottom-sr.bottom))};
+  var bw=Math.round(w+o.l+o.r), bh=Math.round(h+o.t+o.b), same=bw===BOXW&&bh===BOXH&&o.l===OUT.l&&o.t===OUT.t; OUT=o; BOXW=bw; BOXH=bh;
+  [space,stars].forEach(function(e){ e.style.left=Math.round(sr.left-hr.left-o.l)+'px'; e.style.top=Math.round(sr.top-hr.top-o.t)+'px'; e.style.width=bw+'px'; e.style.height=bh+'px'; });
+  var cx=(o.l+w/2).toFixed(1)+'px '+(o.t+h/2).toFixed(1)+'px', hd=Math.hypot(w,h)/2;
+  space.style.background='radial-gradient(circle at '+cx+',#0B2742 0px,#071C2F '+((0.34-0.10*SPACE)*hd).toFixed(0)+'px,rgb('+Math.round(7-5*SPACE)+','+Math.round(28-21*SPACE)+','+Math.round(47-36*SPACE)+') '+hd.toFixed(0)+'px)';
+  FD={l:o.l+IN,t:o.t+IN,r:o.r+IN,b:o.b+IN};
+  var em=EXT>0?'linear-gradient(to right,transparent 0,rgba(0,0,0,.35) '+(FD.l*0.45).toFixed(0)+'px,#000 '+FD.l+'px,#000 '+(bw-FD.r)+'px,rgba(0,0,0,.35) '+(bw-FD.r*0.45).toFixed(0)+'px,transparent '+bw+'px),linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) '+(FD.t*0.45).toFixed(0)+'px,#000 '+FD.t+'px,#000 '+(bh-FD.b)+'px,rgba(0,0,0,.35) '+(bh-FD.b*0.45).toFixed(0)+'px,transparent '+bh+'px)':'none';
+  space.style.webkitMaskImage=em; space.style.webkitMaskComposite='source-in'; space.style.maskImage=em; space.style.maskComposite='intersect';
+  return !same; }
 // Atmosphere: a darker limb just inside the disc edge and a soft blue glow outside it, stronger on the sunlit (upper-left) side.
 (function(){ var f=HALO*100, g=function(a){ return 'rgba(127,178,255,'+a.toFixed(3)+')'; }, k=function(a){ return 'rgba(3,11,20,'+a.toFixed(3)+')'; };
   rim.style.background='radial-gradient(circle closest-side,'+k(0)+' '+(f*0.70).toFixed(1)+'%,'+k(RIM*0.45)+' '+(f*0.905).toFixed(1)+'%,'+k(RIM)+' '+(f*0.992).toFixed(1)+'%,'+g(GLOW*1.15)+' '+(f*1.008).toFixed(1)+'%,'+g(GLOW*0.5)+' '+(f+(100-f)*0.28).toFixed(1)+'%,'+g(GLOW*0.16)+' '+(f+(100-f)*0.6).toFixed(1)+'%,'+g(0)+' 100%)';
@@ -73,11 +86,16 @@ function zoomOf(a,lat){ return zoomFor((Math.min(W,H)/0.4663)/Math.sqrt((1+a)*(1
 function altOf(z,lat){ var k=(Math.min(W,H)/0.4663)/diam(z,lat); return Math.sqrt(1+k*k)-1; }
 // Stars: many faint ones, a few bright ones, a hint of colour. They are still, and are masked out over the disc and the bright part of
 // its glow, so none is ever drawn on the globe.
-function starMask(d){ var r0=d/2*1.02, r1=d/2*(1+(1/HALO-1)*0.55)+6, m='radial-gradient(circle '+r1.toFixed(1)+'px at 50% 50%,transparent '+r0.toFixed(1)+'px,#000 '+r1.toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; stars.style.visibility=d>Math.hypot(W,H)?'hidden':'visible'; }
-function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=stage.clientWidth, h=stage.clientHeight; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
+var lastD=0;
+function starMask(d){ lastD=d; var r0=d/2*1.02, r1=d/2*(1+(1/HALO-1)*0.55)+6, m='radial-gradient(circle '+r1.toFixed(1)+'px at '+(OUT.l+W/2).toFixed(1)+'px '+(OUT.t+H/2).toFixed(1)+'px,transparent '+r0.toFixed(1)+'px,#000 '+r1.toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; }
+function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=BOXW, h=BOXH; if(!w||!h) return; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
   var g=stars.getContext('2d'), seed=20261202, n=Math.round(w*h/620*STARD*Math.min(2,STARS)); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
-  g.scale(dpr,dpr); for(var i=0;i<n;i++){ var x=rnd()*w, y=rnd()*h, m=Math.pow(rnd(),5), t=rnd(), c=t<0.10?'255,222,170':t<0.30?'178,205,255':'240,242,248';   // m: most stars are faint, a few are bright
-    var r=0.34+m*0.95, a=Math.min(1,(0.15+m*0.85)*STARB);
+  // One star in each cell of an even grid, at a random spot inside its cell: random to the eye, but never clumped or bare.
+  // Towards the box edges the stars thin out and dim, matching the backdrop's fade into the page.
+  var cols=Math.max(1,Math.round(Math.sqrt(n*w/h))), rows=Math.max(1,Math.round(n/cols)), cw=w/cols, ch=h/rows;
+  g.scale(dpr,dpr); for(var i=0;i<cols*rows;i++){ var x=((i%cols)+rnd())*cw, y=(Math.floor(i/cols)+rnd())*ch, m=Math.pow(rnd(),5), t=rnd(), c=t<0.10?'255,222,170':t<0.30?'178,205,255':'240,242,248';   // m: most stars are faint, a few are bright
+    var ef=EXT>0?Math.min(1,x/(FD.l||1),(w-x)/(FD.r||1))*Math.min(1,y/(FD.t||1),(h-y)/(FD.b||1)):1; ef=ef*ef*(3-2*ef); if(ef<0.02) continue;
+    var r=0.34+m*0.95, a=Math.min(1,(0.15+m*0.85)*STARB)*ef;
     if(m>0.5){ var gl=g.createRadialGradient(x,y,0,x,y,r*4.5); gl.addColorStop(0,'rgba('+c+','+Math.min(0.28,a*0.26).toFixed(3)+')'); gl.addColorStop(1,'rgba('+c+',0)'); g.fillStyle=gl; g.beginPath(); g.arc(x,y,r*4.5,0,6.2832); g.fill(); }
     g.fillStyle='rgba('+c+','+a.toFixed(3)+')'; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
   stars.classList.add('on'); }
@@ -88,7 +106,10 @@ function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.
   stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
 function fitZoom(z,lat){ var diag=Math.hypot(W,H), zFit=zoomFor(Math.min(W,H)*0.86,lat), zFill=zoomFor(diag,lat); if(z<=zFit||z>=zFill) return z;
   return diam(z,lat)>diag*0.8?zFill:Math.min(z,zoomFor(D,lat)); }
-rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); });
+place(); rimSize(D); drawStars(); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); });
+// The box can move when fonts arrive or the window changes; the backdrop follows it.
+function replace(){ if(place()){ drawStars(); } starMask(lastD||D); }
+if('ResizeObserver' in window) new ResizeObserver(function(){ W=stage.clientWidth; H=stage.clientHeight; replace(); }).observe(HOST); else window.addEventListener('resize',replace);
 still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
 var stillAt=performance.now();
