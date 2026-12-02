@@ -94,9 +94,8 @@ ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issue
 # Opening motion: the idle turn and the tour's timing are tunable, and touching the globe stops the turn.
 ui_a = sub1(ui_a, "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},2300);", "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},FLY);")
 ui_a = sub1(ui_a, "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },2400);", "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },(globe.lastMs||FLY)+100);")
-# The tour visits near neighbours first and works its way round, so no early move crosses an ocean.
-ui_a = sub1(ui_a, "var SPOT=['Honduras','Italy','Japan','Kenya','Peru','Cambodia','Greece','Costa Rica','Morocco','Thailand','Iceland','South Africa','Mexico','New Zealand','India','Portugal']", "var SPOT=['Honduras','Costa Rica','Mexico','Peru','Morocco','Portugal','Iceland','Italy','Greece','Kenya','South Africa','India','Thailand','Cambodia','Japan','New Zealand']")
-ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(); else nudgeIdle(); },9000); }")
+# The tour's order, dwell times and arc data are the previous globe's, unchanged.
+ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(SPIN>0?TOUR*1000:0); else nudgeIdle(); },9000); }")
 ui_a = sub1(ui_a, "function touched(){ stopSpot(); clearTimeout(idleT);", "function touched(){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false);")
 
 r1 = src.index("  var REG=[[")

@@ -44,3 +44,15 @@ It is used only on the staging test page `/globe-test`. The production globe is 
 - Tour order now runs Honduras, Costa Rica, Mexico, Peru, Morocco, Portugal, Iceland, Italy, Greece, Kenya, South Africa, India, Thailand, Cambodia, Japan, New Zealand,
   so early moves are short. Flights take longer the further they go (up to 1.9 times `fly`).
 - Handover: the live globe draws underneath the still from the start; the still then fades out (compositor only). No style changes run at the handover.
+
+## 2 Dec 2026 (night): motion matched to the previous globe (scripts 0.13.0)
+Reference: `vv-globe.js` (globe.gl 2.46.2). Values read from it and reproduced:
+- No idle turn (`autoRotate=false`). `spin` stays as a tunable, default 0.
+- Tour: first move 4.2 s after the globe appears; each move 2.3 s (`fly`), cubic ease in and out, latitude/longitude/distance interpolated
+  directly with the longitude taking the shortest way; 6.5 s on a country with a note, 4.3 s otherwise; 9 s of no interaction before it resumes.
+  Order unchanged: Honduras, Italy, Japan, Kenya, Peru, Cambodia, Greece, Costa Rica, Morocco, Thailand, Iceland, South Africa, Mexico, New Zealand, India, Portugal.
+- Gold line on every tour move after the first: faint full line rgba(212,185,124,0.30), 0.25 degrees wide; bright dash rgba(255,236,190, up to 0.95),
+  0.55 degrees wide, 35% of the line long, starting 30% along and moving one line-length per 2.4 s; both removed when the move ends.
+Differences that remain: the line lies on the surface (the old one arched above it); the tour frames the whole disc inside the box
+(the old one, at altitude 1.3, was slightly larger than its box); the opening is the still picture, not the old fly-in from far away.
+`?arct=0.2` holds the dash at one moment, for checking only.

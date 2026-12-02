@@ -29,9 +29,12 @@ var NIGHT=CFG.night||[
 // Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
 var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
 var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1.4), STARB=num('starb',1.2), SUN=num('sun',0.6), SPACE=num('space',1), EDGE=num('edge',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the backdrop goes; edge: how far the backdrop and stars fade into the page at the box edges (0 = hard box)
-// Opening motion. spin: degrees a second the globe turns when idle (0 = still). tour: seconds of turning before the spotlight tour
-// makes its first move (tour=off: no automatic tour). fly: milliseconds a tour flight takes; chip and card flights take at least 45% of it.
-var SPIN=num('spin',1.7), TOUR=Q.get('tour')==='off'?-1:num('tour',10), FLY=Math.max(600,num('fly',3200)), HOLD=num('hold',650);
+// Motion, matched to the previous (globe.gl) homepage globe, which is the reference:
+//   no idle turn (it stood still between moves); the tour's first move 4.2 s after the globe appears; each tour move 2.3 s, eased in and
+//   out, straight to the country by the shortest way round with no dip; 6.5 s on a country that has a note, 4.3 s otherwise.
+// spin: degrees a second for an optional idle turn (0 = none, as before). tour: seconds before the tour's first move (tour=off: no
+// automatic tour). fly: milliseconds for a tour move.
+var SPIN=num('spin',0), TOUR=Q.get('tour')==='off'?-1:num('tour',4.2), FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
@@ -201,10 +204,10 @@ function start(ml){
   // Wheel: the same rule as the current homepage globe. The wheel zooms only after the globe has been clicked, so it never
   // traps page scrolling. Trackpad pinch (which arrives as ctrl+wheel) and touch pinch always zoom. The hint shows once per visit.
   var armed=false, hintT=null, hinted=false; try{ hinted=!!sessionStorage.getItem('g2hint'); }catch(e){}
-  mapEl.addEventListener('wheel',function(ev){ if(!armed&&!ev.ctrlKey){ ev.stopPropagation(); if(!hinted){ hinted=true; try{ sessionStorage.setItem('g2hint','1'); }catch(e){} hint.classList.add('on'); clearTimeout(hintT); hintT=setTimeout(function(){ hint.classList.remove('on'); },3000); } } else if(UI) UI.touched(); },true);
+  mapEl.addEventListener('wheel',function(ev){ if(!armed&&!ev.ctrlKey){ ev.stopPropagation(); if(!hinted){ hinted=true; try{ sessionStorage.setItem('g2hint','1'); }catch(e){} hint.classList.add('on'); clearTimeout(hintT); hintT=setTimeout(function(){ hint.classList.remove('on'); },3000); } } else { stopTween(); if(UI) UI.touched(); } },true);
   stage.addEventListener('pointerdown',function(ev){ if(ev.pointerType==='mouse'){ armed=true; hint.classList.remove('on'); } },true);
   stage.addEventListener('mouseleave',function(){ armed=false; });
-  mapEl.addEventListener('pointerdown',function(){ if(UI) UI.touched(); },true);
+  mapEl.addEventListener('pointerdown',function(){ stopTween(); if(UI) UI.touched(); },true);
   map.on('dragend',function(){ if(UI) UI.nudgeIdle(); });
   map.on('moveend',function(e){ if(e&&e.originalEvent&&UI) UI.nudgeIdle(); });
   map.on('dblclick',function(){ if(UI) UI.dbl(); });
@@ -228,7 +231,11 @@ function start(ml){
     map.addLayer({id:'c-line',type:'line',source:'c',paint:{'line-color':['case',['==',['get','has'],1],'rgba(212,185,124,0.55)','rgba(255,255,255,0.12)'],'line-width':['interpolate',['linear'],['zoom'],1,0.5,8,1.2]}});
     map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','has'],1],paint:{'line-color':['case',['boolean',['feature-state','sel'],false],'rgba(255,255,255,1)','rgba(255,255,255,0)'],'line-width':1.6}});
     map.addSource('arc',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    map.addLayer({id:'arc',type:'line',source:'arc',paint:{'line-color':'rgba(255,236,190,0.55)','line-width':1.3,'line-blur':0.6}});
+    // The gold line of a tour move, as on the previous globe: a faint full line (0.25 degrees wide) and a brighter dash (0.55 degrees wide) that runs along it.
+    var degPx=function(deg){ var k=deg*KD0*Math.PI/360; return ['interpolate',['exponential',2],['zoom'],0,k,12,k*4096]; };
+    map.addLayer({id:'arc',type:'line',source:'arc',layout:{'line-cap':'round'},paint:{'line-color':'rgba(212,185,124,0.30)','line-width':degPx(0.25)}});
+    map.addSource('arc2',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'arc2',type:'line',source:'arc2',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-width':degPx(0.55),'line-color':'rgb(255,236,190)','line-opacity':['get','a']}});
     var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
     var pf=pts.map(function(d,i){ var o=OCEAN.indexOf(d.s); return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,rank:i,poly:d.poly?1:0,oc:o<0?-1:o+2,tiny:(d.ar||0)<0.001?1:0}}; });
     map.addSource('ox',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}});
@@ -338,21 +345,27 @@ function start(ml){
     if(on){ map.setPaintProperty('far','raster-opacity',1); ['bm','s2'].forEach(fadeOut); fadeT=setTimeout(function(){ if(flying) ['bm','s2'].forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','none'); }); },280); }
     else { ['bm','s2'].forEach(fadeIn); map.once('idle',function(){ if(!flying&&!nightOn) map.setPaintProperty('far','raster-opacity',farOp); }); } }
   var flyN=0;
+  // Camera moves, done the way the previous globe did them: latitude, longitude and distance each go straight from where they are to
+  // where they are going, the longitude by the shortest way round, with a cubic ease in and out. Nothing else steers the globe meanwhile.
   function ease(t){ return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
-  function flyTo(o,ms){ var n=++flyN, c=map.getCenter(), dz=Math.abs(o.zoom-map.getZoom()), far=dz>1.2||Math.hypot(o.center[0]-c.lng,o.center[1]-c.lat)*Math.pow(2,map.getZoom())>260;   // a hop within the current view keeps its imagery
-    // Longer journeys take longer, so a flight a third of the way round the world is as unhurried as a short one.
-    var deg=Math.hypot(((o.center[0]-c.lng+540)%360)-180,o.center[1]-c.lat); ms=Math.round(Math.max(ms,FLY*0.45)*(1+Math.min(1,deg/120)*0.9)); api.lastMs=ms; spinV=0;
-    if(far||flying){ flying=true; flight(true); }
-    map.once('moveend',function(){ if(n!==flyN) return; if(flying){ flying=false; flight(false); } });
-    // Same distance from the globe: one eased turn, no dip. A change of distance: a gentle arc out and in.
-    if(dz<0.35) map.easeTo(Object.assign(o,{duration:ms,easing:ease,essential:true})); else map.flyTo(Object.assign(o,{duration:ms,curve:1.1,easing:ease,essential:true})); }
+  var tw=null;
+  function stopTween(){ if(!tw) return; cancelAnimationFrame(tw.raf); tw=null; if(flying){ flying=false; flight(false); } }
+  function flyTo(o,ms){ stopTween(); var c=map.getCenter(), z0=map.getZoom(), a0=altOf(z0,c.lat), a1=altOf(o.zoom,o.center[1]), lng0=c.lng, lng1=o.center[0], p0=map.getPadding().right||0, p1=(o.padding&&o.padding.right)||0;
+    while(lng0-lng1>180) lng0-=360; while(lng0-lng1<-180) lng0+=360;
+    var far=Math.abs(o.zoom-z0)>1.2||Math.hypot(lng1-lng0,o.center[1]-c.lat)*Math.pow(2,z0)>260;   // a hop within the current view keeps its imagery
+    spinV=0; api.lastMs=ms; if(far||flying){ flying=true; flight(true); }
+    var t0=performance.now(), me=tw={raf:0};
+    (function step(now){ if(tw!==me) return; var t=Math.min(1,(now-t0)/ms), e=ease(t), lat=c.lat+(o.center[1]-c.lat)*e, lng=lng0+(lng1-lng0)*e;
+      lng=((lng+540)%360+360)%360-180;
+      map.jumpTo({center:[lng,lat],zoom:t>=1?o.zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,zoomOf(a0+(a1-a0)*e,lat))),padding:{top:0,bottom:0,left:0,right:p0+(p1-p0)*e}});
+      if(t<1){ me.raf=requestAnimationFrame(step); return; } tw=null; if(flying){ flying=false; flight(false); } })(t0); }
 
-  // The idle turn. Its speed eases towards a target, so it never starts or stops abruptly. It gives way to anything else that moves the
-  // globe, slows while the tour is showing a country, and runs only at the far view.
+  // Optional idle turn (off by default; the previous globe had none). It always turns the same way, eases in from rest, and gives way to
+  // anything else that moves the globe.
   var spinWant=false, spinV=0, spinRAF=0, spinLast=0;
   function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
-    var busy=flying||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.sel())&&map.getZoom()<Z0+0.9;
-    var target=ok?SPIN*(UI&&UI.foc()?0.3:1):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
+    var busy=flying||!!tw||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.foc())&&map.getZoom()<Z0+0.9;   // never while a country is open or spotlit: it must stay centred
+    var target=ok?SPIN:0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
     if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
     if(spinWant||spinV>0.005) spinRAF=requestAnimationFrame(spinTick); }
   function setSpin(on){ spinWant=!!on&&SPIN>0&&!reduce; if(spinWant&&!spinRAF){ spinLast=performance.now(); spinRAF=requestAnimationFrame(spinTick); } }
@@ -373,12 +386,23 @@ function start(ml){
   // A pulsing ring marks the open country, as on the current globe.
   var ringM=null, ringEl=document.createElement('div'); ringEl.className='vring'; ringEl.appendChild(document.createElement('i')); ringEl.appendChild(document.createElement('i'));
   function ring(d){ if(ringM){ ringM.remove(); ringM=null; } if(!d||!d.c||reduce) return; try{ ringM=new ml.Marker({element:ringEl,anchor:'center'}).setLngLat([d.c[1],d.c[0]]).addTo(map); }catch(e){} }
-  function arc(a){ var s=map.getSource('arc'); if(!s) return; var f=[]; if(a&&a.length){ var r=Math.PI/180, la1=a[0].a*r, lo1=a[0].b*r, la2=a[0].c*r, lo2=a[0].d*r;
+  // The gold line. Timing copied from the previous globe: the bright dash is 35% of the line long, starts 30% of the way along, and moves
+  // forward one line-length every 2.4 s, brightening as it nears the destination; the faint line shows for the whole move.
+  var arcRAF=0;
+  function arc(a){ var s=map.getSource('arc'), s2=map.getSource('arc2'); if(!s||!s2) return; cancelAnimationFrame(arcRAF); arcRAF=0; var f=[]; if(a&&a.length){ var r=Math.PI/180, la1=a[0].a*r, lo1=a[0].b*r, la2=a[0].c*r, lo2=a[0].d*r;
       var dd=2*Math.asin(Math.sqrt(Math.pow(Math.sin((la2-la1)/2),2)+Math.cos(la1)*Math.cos(la2)*Math.pow(Math.sin((lo2-lo1)/2),2))), pts=[], prev=null;
-      for(var i=0;i<=48&&dd>0.001;i++){ var t=i/48, A=Math.sin((1-t)*dd)/Math.sin(dd), B=Math.sin(t*dd)/Math.sin(dd), x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2), y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2), z=A*Math.sin(la1)+B*Math.sin(la2);
+      for(var i=0;i<=72&&dd>0.001;i++){ var t=i/72, A=Math.sin((1-t)*dd)/Math.sin(dd), B=Math.sin(t*dd)/Math.sin(dd), x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2), y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2), z=A*Math.sin(la1)+B*Math.sin(la2);
         var lo=Math.atan2(y,x)/r, la=Math.atan2(z,Math.sqrt(x*x+y*y))/r; if(prev!=null){ while(lo-prev>180) lo-=360; while(lo-prev<-180) lo+=360; } prev=lo; pts.push([lo,la]); }
       if(pts.length>1) f.push({type:'Feature',geometry:{type:'LineString',coordinates:pts},properties:{}}); }
-    s.setData({type:'FeatureCollection',features:f}); }
+    s.setData({type:'FeatureCollection',features:f}); if(!f.length){ s2.setData({type:'FeatureCollection',features:[]}); return; }
+    // The dash is redrawn each frame as eight short pieces, each a little brighter than the one behind it.
+    var t0=performance.now(), N=pts.length-1, P=function(u){ var x=Math.max(0,Math.min(1,u))*N, i=Math.min(N-1,Math.floor(x)), k=x-i; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*k]; };
+    (function dash(now){ var tr=Q.has('arct')?num('arct',0):(now-t0)/2400, u0=0.30+tr,   // ?arct=0.2 holds the dash at one moment, for checking only
+      u1=Math.min(1,0.65+tr), g=[];
+      if(u0<1){ for(var j=0;j<8;j++){ var a0=u0+(u1-u0)*j/8, a1=u0+(u1-u0)*(j+1)/8, c=[P(a0)], m=Math.ceil(a0*N+1e-6); for(;m<a1*N;m++) c.push(pts[m]); c.push(P(a1));
+          g.push({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{a:+(0.95*(a0+a1)/2).toFixed(3)}}); }
+        arcRAF=requestAnimationFrame(dash); }
+      s2.setData({type:'FeatureCollection',features:g}); })(t0); }
 
   map.on('click',function(e){ if(!dataAdded||!UI) return; var f=map.queryRenderedFeatures(e.point,{layers:TAP}); if(!f.length){ UI.nudgeIdle(); return; }
     var p=f[0].properties, d=p.s?bySlug[p.s]:byId[p.fid]; if(d) UI.later(d,f[0].layer.type==='symbol'?'label':'tap'); });
@@ -392,8 +416,9 @@ function start(ml){
     controls:function(){ return CTRL; }, repaint:repaint,
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
+  window.__g2arc=arc;
   ENG={api:api,tryAdd:tryAdd,night:setNight,spin:setSpin,
-    zoom:function(n){ map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
+    zoom:function(n){ stopTween(); map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
 
   var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(diam(map.getZoom(),map.getCenter().lat)); },150); });
   if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms (first 12 s): '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\nlong tasks (when, ms): '+PERF.lt.length+(PERF.lt.length?' '+JSON.stringify(PERF.lt.slice(-8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
@@ -627,7 +652,7 @@ $('m-now').onclick=function(){ var d=selected; setMode(true); if(d&&!d.none&&$('
 $('m-plan').onclick=function(){ var d=selected, was=$('em').classList.contains('open'); setMode(false); if(d&&was) openCard(d,false,'mode'); };
 
 // Spotlight: when nobody is touching the globe it tours a short list of destinations, showing what a tap does.
-var SPOT=['Honduras','Costa Rica','Mexico','Peru','Morocco','Portugal','Iceland','Italy','Greece','Kenya','South Africa','India','Thailand','Cambodia','Japan','New Zealand'].map(function(n){return byName[n]}).filter(function(d){return d&&d.c});
+var SPOT=['Honduras','Italy','Japan','Kenya','Peru','Cambodia','Greece','Costa Rica','Morocco','Thailand','Iceland','South Africa','Mexico','New Zealand','India','Portugal'].map(function(n){return byName[n]}).filter(function(d){return d&&d.c});
 var spotI=-1, spotT=null, spotOn=false, lastSpot=null;
 function spotStep(){
   if(!spotOn||!globe) return;
@@ -649,7 +674,7 @@ function stopSpot(){ if(!spotOn&&!spot) return; spotOn=false; clearTimeout(spotT
   if(globe){ globe.arcsData([]); if(!selected) globe.ringsData([]); repaint(); } }
 $('spot').onclick=function(){ var d=spot; if(d) openCard(d,true,'spotlight'); };
 function nudgeIdle(){ clearTimeout(idleT); if(reduce||!globe) return;
-  idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(); else nudgeIdle(); },9000); }
+  idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(SPIN>0?TOUR*1000:0); else nudgeIdle(); },9000); }
 function touched(){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false); if(globe) globe.controls().autoRotate=false; if(!touched.done){ touched.done=true; track('globe_interact'); } }
 
 // ---------- link to the map engine ----------
@@ -663,17 +688,18 @@ $('night').onclick=function(){ var on=!this.classList.contains('on'); this.class
       if(globe) globe.pointOfView({lat:r[1],lng:r[2],altitude:r[3]},reduce?0:1200); if(window.innerWidth<980) st.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); nudgeIdle(); };
     $('chips').appendChild(b); });
 // When nobody is touching the globe it turns slowly; after a while the tour makes its first, unhurried move.
-function idleGo(){ clearTimeout(idleT); if(reduce||selected||nowMode) return; if(ENG) ENG.spin(true);
-  if(TOUR>=0) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },TOUR*1000); }
+function idleGo(ms){ clearTimeout(idleT); if(reduce||selected||nowMode) return; if(ENG) ENG.spin(true);
+  if(TOUR>=0) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },ms); }
 var off=false;
 if('IntersectionObserver' in window){ new IntersectionObserver(function(en){ var vis=en[en.length-1].isIntersecting; if(vis!==off) return; off=!vis;
     HOST.classList.toggle('away',off);
     if(off){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false); } else if(!selected) nudgeIdle(); },{threshold:0.04}).observe(st); }
+// live(): the previous globe began its tour 4.2 s after appearing; the still's fade has already used 1.2 s of that.
 UI={ setGlobe:function(g){ globe=g; repaint(); if(selected&&selected.c){ g.ringsData([selected]); g.pointOfView({lat:selected.c[0],lng:selected.c[1],altitude:flyAlt(selected)},0); } },
   later:later, touched:touched, nudgeIdle:nudgeIdle, cap:capColor, solid:solid,
   foc:function(){ return selected||spot; }, sel:function(){ return selected; }, view:function(){ return view; },
   dbl:function(){ dblT=Date.now(); clearTimeout(tapT); },
-  live:function(){ if(!reduce&&!selected&&!off) idleGo(); }, off:function(){ return off; } };
+  live:function(){ if(!reduce&&!selected&&!off) idleGo(Math.max(0,TOUR*1000-1200)); }, off:function(){ return off; } };
 window.__hold=function(){ stopSpot(); clearTimeout(idleT); };
 window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selected:selected&&selected.n,view:view,now:nowMode,events:EV.slice()}; };
 
