@@ -72,6 +72,7 @@ function place(){ var hr=HOST.getBoundingClientRect(), sr=stage.getBoundingClien
   var em=EXT>0?'linear-gradient(to right,transparent 0,rgba(0,0,0,.35) '+(FD.l*0.45).toFixed(0)+'px,#000 '+FD.l+'px,#000 '+(bw-FD.r)+'px,rgba(0,0,0,.35) '+(bw-FD.r*0.45).toFixed(0)+'px,transparent '+bw+'px),linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) '+(FD.t*0.45).toFixed(0)+'px,#000 '+FD.t+'px,#000 '+(bh-FD.b)+'px,rgba(0,0,0,.35) '+(bh-FD.b*0.45).toFixed(0)+'px,transparent '+bh+'px)':'none';
   space.style.webkitMaskImage=em; space.style.webkitMaskComposite='source-in'; space.style.maskImage=em; space.style.maskComposite='intersect';
   return !same; }
+var RIMLIT='';   // the glow's lit-side mask; rimEdge() adds the box-edge fade to it
 // Atmosphere: a darker limb just inside the disc edge and a soft blue glow outside it, stronger on the sunlit (upper-left) side.
 (function(){ var f=HALO*100, g=function(a){ return 'rgba(127,178,255,'+a.toFixed(3)+')'; }, k=function(a){ return 'rgba(3,11,20,'+a.toFixed(3)+')'; };
   rim.style.background='radial-gradient(circle closest-side,'+k(0)+' '+(f*0.70).toFixed(1)+'%,'+k(RIM*0.45)+' '+(f*0.905).toFixed(1)+'%,'+k(RIM)+' '+(f*0.992).toFixed(1)+'%,'+g(GLOW*1.15)+' '+(f*1.008).toFixed(1)+'%,'+g(GLOW*0.5)+' '+(f+(100-f)*0.28).toFixed(1)+'%,'+g(GLOW*0.16)+' '+(f+(100-f)*0.6).toFixed(1)+'%,'+g(0)+' 100%)';
@@ -113,7 +114,6 @@ function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixel
 // Flights never stop in that range (see fitZoom); while a hand zoom passes through it, the box edges fade out softly instead of cutting.
 // The glow is drawn wider than the planet, so it reaches the box edges before the planet does. It fades out towards each box edge
 // (measured in the box's own frame, whatever size the glow is) so the box never cuts it in a straight line.
-var RIMLIT='';
 function rimEdge(d,s){ var mn=Math.min(W,H), t=Math.max(0,Math.min(1,(d-D)/Math.max(1,mn*0.9-D))), k=0.07*(0.3+0.7*t), fx=W*k, fy=H*k, ax=(s-W)/2, ay=(s-H)/2;
   var ln=function(dir,a,f){ return 'linear-gradient(to '+dir+',transparent '+a.toFixed(1)+'px,#000 '+(a+f).toFixed(1)+'px,#000 '+(s-a-f).toFixed(1)+'px,transparent '+(s-a).toFixed(1)+'px)'; };
   var m=RIMLIT+','+ln('right',ax,fx)+','+ln('bottom',ay,fy);

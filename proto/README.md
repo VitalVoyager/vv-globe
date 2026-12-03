@@ -76,9 +76,10 @@ Differences that remain: the line lies on the surface (the old one arched above 
 - Fault 3: the turn was only allowed at the far view, so it never came back after a region chip or zooming in. It now resumes at any distance,
   slower the closer in you are (same pace across the screen). It still never turns while a country card is open.
 
-## 2 Dec 2026 (fix): atmosphere glow no longer cut in a straight line (scripts 0.15.2)
+## 2 Dec 2026 (fix): atmosphere glow no longer cut in a straight line (scripts 0.15.3)
 - Fault: the glow is drawn wider than the planet (planet diameter / 0.8), so on a small zoom-in it reached the box edge before the planet did
   and the box cut it in a straight vertical line. The soft box-edge fade meant for this never reached the glow: the glow's own lit-side mask,
   set from script, overrode it, and the fade was measured against the glow's size instead of the box.
 - Fix: the glow's mask now combines the lit-side shading with a fade towards each box edge, measured in the box's frame and recomputed on every
   zoom step and window resize. At the far view the fade is 2% of the box (no visible change); it grows to 7% as the planet nears the box edge.
+- 0.15.2 carried this change with a slip (the lit-side mask was reset before use, so the fade never applied); 0.15.3 is the working version.
