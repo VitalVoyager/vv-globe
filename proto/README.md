@@ -68,3 +68,10 @@ Differences that remain: the line lies on the surface (the old one arched above 
   Touching it, searching or opening a country stops the turn; it eases back in after `idle` seconds (default 6) of no activity.
 - `lines=1` adds one decorative gold arc at a time between two destinations, a few seconds apart (off by default; `lines=2` doubles how often).
 - `tour=4.2` brings the old tour back for comparison.
+
+## 2 Dec 2026 (fix): the turn now resumes (scripts 0.15.1)
+- Fault 1: opening a country by clicking it could start the camera move a fraction of a frame "before zero", which gave the map an invalid
+  value and left it frozen for the rest of the visit. The move is now clamped to start at zero.
+- Fault 2: the view buttons, the search box and "I'm there now" stopped the turn without scheduling its return. Every touch now schedules it.
+- Fault 3: the turn was only allowed at the far view, so it never came back after a region chip or zooming in. It now resumes at any distance,
+  slower the closer in you are (same pace across the screen). It still never turns while a country card is open.

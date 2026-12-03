@@ -354,20 +354,21 @@ function start(ml){
     var far=Math.abs(o.zoom-z0)>1.2||Math.hypot(lng1-lng0,o.center[1]-c.lat)*Math.pow(2,z0)>260;   // a hop within the current view keeps its imagery
     spinV=0; api.lastMs=ms; if(far||flying){ flying=true; flight(true); }
     var t0=performance.now(), me=tw={raf:0};
-    (function step(now){ if(tw!==me) return; var t=Math.min(1,(now-t0)/ms), e=ease(t), lat=c.lat+(o.center[1]-c.lat)*e, lng=lng0+(lng1-lng0)*e;
+    (function step(now){ if(tw!==me) return; var t=Math.max(0,Math.min(1,(now-t0)/ms)), e=ease(t), lat=c.lat+(o.center[1]-c.lat)*e, lng=lng0+(lng1-lng0)*e;
       lng=((lng+540)%360+360)%360-180;
       map.jumpTo({center:[lng,lat],zoom:t>=1?o.zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,zoomOf(a0+(a1-a0)*e,lat))),padding:{top:0,bottom:0,left:0,right:p0+(p1-p0)*e}});
       if(t<1){ me.raf=requestAnimationFrame(step); return; } tw=null; if(flying){ flying=false; flight(false); } })(t0); }
 
   // The idle turn. It always turns the same way, eases in from rest over a couple of seconds, and gives way to anything else that
-  // moves the globe. It runs only at the far view and never while a country is open.
+  // moves the globe. It turns more slowly when closer in, so the surface passes at the same pace, and never while a country is open.
+  var held=false; mapEl.addEventListener('pointerdown',function(){ held=true; },true); window.addEventListener('pointerup',function(){ held=false; },true); window.addEventListener('pointercancel',function(){ held=false; },true);
   var spinWant=false, spinV=0, spinRAF=0, spinLast=0, lineNext=performance.now()+4000, lineT=null;
   function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
-    var busy=flying||!!tw||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.foc())&&map.getZoom()<Z0+0.9;   // never while a country is open or spotlit: it must stay centred
-    var target=ok?SPIN:0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
+    var busy=flying||!!tw||map.isMoving(), ok=spinWant&&!busy&&!held&&!document.hidden&&!(UI&&UI.foc());   // never while a country is open or spotlit: it must stay centred
+    var target=ok?SPIN*Math.min(1,Math.pow(2,Z0-map.getZoom())):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
     if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
     // Optional decoration: one gold arc at a time between two destinations on the side facing the viewer, a few seconds apart.
-    if(LINES>0&&ok&&spinV>SPIN*0.6&&dataAdded&&now>lineNext){ lineNext=now+(5200+Math.random()*3600)/LINES; var c2=map.getCenter(), near=dest.filter(function(d){ return d.c&&Math.abs(d.c[0]-c2.lat)<50&&Math.abs(((d.c[1]-c2.lng+540)%360)-180)<60; });
+    if(LINES>0&&ok&&map.getZoom()<Z0+0.9&&spinV>SPIN*0.6&&dataAdded&&now>lineNext){ lineNext=now+(5200+Math.random()*3600)/LINES; var c2=map.getCenter(), near=dest.filter(function(d){ return d.c&&Math.abs(d.c[0]-c2.lat)<50&&Math.abs(((d.c[1]-c2.lng+540)%360)-180)<60; });
       for(var k=0;k<12&&near.length>3;k++){ var A=near[Math.floor(Math.random()*near.length)], B=near[Math.floor(Math.random()*near.length)], dg=Math.hypot(A.c[0]-B.c[0],((A.c[1]-B.c[1]+540)%360)-180);
         if(dg>22&&dg<85){ arc([{a:A.c[0],b:A.c[1],c:B.c[0],d:B.c[1]}]); clearTimeout(lineT); lineT=setTimeout(function(){ svg.style.opacity='0'; setTimeout(function(){ arc(null); svg.style.opacity=''; },520); },2300); break; } } }
     if(spinWant||spinV>0.005) spinRAF=requestAnimationFrame(spinTick); }
@@ -453,9 +454,9 @@ $('zout').onclick=function(){ touched(); if(ENG) ENG.zoom(-1); nudgeIdle(); };
 $('night').onclick=function(){ var on=!this.classList.contains('on'); this.classList.toggle('on',on); this.setAttribute('aria-pressed',on?'true':'false'); HOST.classList.toggle('night',on); touched(); if(ENG) ENG.night(on); track('globe_night_view',{on:on?1:0}); nudgeIdle(); };
 /*UI_REG*/
 // When nobody is touching the globe it turns slowly; after a while the tour makes its first, unhurried move.
-function idleGo(ms){ clearTimeout(idleT); if(reduce||selected||nowMode) return; if(ENG) ENG.spin(true);
-  if(TOUR>=0) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },ms); }
 var off=false;
+function idleGo(ms){ clearTimeout(idleT); if(reduce||selected||off) return; if(ENG) ENG.spin(true);
+  if(TOUR>=0&&!nowMode) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },ms); }
 if('IntersectionObserver' in window){ new IntersectionObserver(function(en){ var vis=en[en.length-1].isIntersecting; if(vis!==off) return; off=!vis;
     HOST.classList.toggle('away',off);
     if(off){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false); } else if(!selected) nudgeIdle(); },{threshold:0.04}).observe(st); }
