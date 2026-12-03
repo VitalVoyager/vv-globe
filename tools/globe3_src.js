@@ -35,6 +35,8 @@ var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=n
 // spin: degrees a second for an optional idle turn (0 = none, as before). tour: seconds before the tour's first move (tour=off: no
 // automatic tour). fly: milliseconds for a tour move.
 var SPIN=num('spin',0), TOUR=Q.get('tour')==='off'?-1:num('tour',4.2), FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650);
+// The gold line of a tour move. arcw: width (1 = default). arcb: brightness. arch: how high it arches above the globe (1 = as the previous globe, 0 = flat on the surface).
+var ARCW=num('arcw',1), ARCB=num('arcb',1), ARCH=num('arch',1);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
@@ -231,11 +233,8 @@ function start(ml){
     map.addLayer({id:'c-line',type:'line',source:'c',paint:{'line-color':['case',['==',['get','has'],1],'rgba(212,185,124,0.55)','rgba(255,255,255,0.12)'],'line-width':['interpolate',['linear'],['zoom'],1,0.5,8,1.2]}});
     map.addLayer({id:'c-sel',type:'line',source:'c',filter:['==',['get','has'],1],paint:{'line-color':['case',['boolean',['feature-state','sel'],false],'rgba(255,255,255,1)','rgba(255,255,255,0)'],'line-width':1.6}});
     map.addSource('arc',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    // The gold line of a tour move, as on the previous globe: a faint full line (0.25 degrees wide) and a brighter dash (0.55 degrees wide) that runs along it.
-    var degPx=function(deg){ var k=deg*KD0*Math.PI/360; return ['interpolate',['exponential',2],['zoom'],0,k,12,k*4096]; };
-    map.addLayer({id:'arc',type:'line',source:'arc',layout:{'line-cap':'round'},paint:{'line-color':'rgba(212,185,124,0.30)','line-width':degPx(0.25)}});
-    map.addSource('arc2',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    map.addLayer({id:'arc2',type:'line',source:'arc2',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-width':degPx(0.55),'line-color':'rgb(255,236,190)','line-opacity':['get','a']}});
+    // Under the gold line, its soft shadow on the surface. The line itself is drawn above the globe (see arc()).
+    map.addLayer({id:'arc',type:'line',source:'arc',layout:{'line-cap':'round'},paint:{'line-color':'rgba(2,8,18,0.42)','line-width':['interpolate',['exponential',2],['zoom'],0,1.1*ARCW,12,1.1*ARCW*4096],'line-blur':2.5}});
     var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
     var pf=pts.map(function(d,i){ var o=OCEAN.indexOf(d.s); return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,rank:i,poly:d.poly?1:0,oc:o<0?-1:o+2,tiny:(d.ar||0)<0.001?1:0}}; });
     map.addSource('ox',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}});
@@ -386,23 +385,38 @@ function start(ml){
   // A pulsing ring marks the open country, as on the current globe.
   var ringM=null, ringEl=document.createElement('div'); ringEl.className='vring'; ringEl.appendChild(document.createElement('i')); ringEl.appendChild(document.createElement('i'));
   function ring(d){ if(ringM){ ringM.remove(); ringM=null; } if(!d||!d.c||reduce) return; try{ ringM=new ml.Marker({element:ringEl,anchor:'center'}).setLngLat([d.c[1],d.c[0]]).addTo(map); }catch(e){} }
-  // The gold line. Timing copied from the previous globe: the bright dash is 35% of the line long, starts 30% of the way along, and moves
-  // forward one line-length every 2.4 s, brightening as it nears the destination; the faint line shows for the whole move.
-  var arcRAF=0;
-  function arc(a){ var s=map.getSource('arc'), s2=map.getSource('arc2'); if(!s||!s2) return; cancelAnimationFrame(arcRAF); arcRAF=0; var f=[]; if(a&&a.length){ var r=Math.PI/180, la1=a[0].a*r, lo1=a[0].b*r, la2=a[0].c*r, lo2=a[0].d*r;
-      var dd=2*Math.asin(Math.sqrt(Math.pow(Math.sin((la2-la1)/2),2)+Math.cos(la1)*Math.cos(la2)*Math.pow(Math.sin((lo2-lo1)/2),2))), pts=[], prev=null;
-      for(var i=0;i<=72&&dd>0.001;i++){ var t=i/72, A=Math.sin((1-t)*dd)/Math.sin(dd), B=Math.sin(t*dd)/Math.sin(dd), x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2), y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2), z=A*Math.sin(la1)+B*Math.sin(la2);
-        var lo=Math.atan2(y,x)/r, la=Math.atan2(z,Math.sqrt(x*x+y*y))/r; if(prev!=null){ while(lo-prev>180) lo-=360; while(lo-prev<-180) lo+=360; } prev=lo; pts.push([lo,la]); }
+  // The gold line of a tour move. Like the previous globe's it arches above the surface, highest in the middle and higher for longer
+  // journeys (the same rule: half the distance times 0.38), with a faint full line and a bright dash that runs ahead to the destination.
+  // Timing copied from the previous globe: the dash is 35% of the line long, starts 30% of the way along, and moves forward one
+  // line-length every 2.4 s. This engine cannot draw above its globe, so the line is drawn on a transparent layer over the map and
+  // re-placed every frame from the camera's position; the part that passes behind the globe is left out.
+  var arcRAF=0, NS='http://www.w3.org/2000/svg', svg=document.createElementNS(NS,'svg'), gBase=document.createElementNS(NS,'path'), gDash=document.createElementNS(NS,'g'), gHead=document.createElementNS(NS,'circle');
+  svg.setAttribute('class','arcs'); svg.setAttribute('aria-hidden','true'); gBase.setAttribute('fill','none'); gBase.setAttribute('stroke-linecap','round'); gDash.setAttribute('class','dash');
+  svg.appendChild(gBase); svg.appendChild(gDash); svg.appendChild(gHead); stage.appendChild(svg);
+  var dashP=[]; for(var di=0;di<8;di++){ var dp=document.createElementNS(NS,'path'); dp.setAttribute('fill','none'); dp.setAttribute('stroke-linecap',di===7?'round':'butt'); gDash.appendChild(dp); dashP.push(dp); }
+  function arc(a){ var s=map.getSource('arc'); cancelAnimationFrame(arcRAF); arcRAF=0; svg.style.display='none'; if(!s) return; var f=[], V=[];
+    if(a&&a.length){ var r=Math.PI/180, la1=a[0].a*r, lo1=a[0].b*r, la2=a[0].c*r, lo2=a[0].d*r;
+      var dd=2*Math.asin(Math.sqrt(Math.pow(Math.sin((la2-la1)/2),2)+Math.cos(la1)*Math.cos(la2)*Math.pow(Math.sin((lo2-lo1)/2),2))), pts=[], prev=null, cp=dd/2*0.38*1.5*ARCH;
+      for(var i=0;i<=96&&dd>0.001;i++){ var t=i/96, A=Math.sin((1-t)*dd)/Math.sin(dd), B=Math.sin(t*dd)/Math.sin(dd), x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2), y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2), z=A*Math.sin(la1)+B*Math.sin(la2);
+        var lo=Math.atan2(y,x)/r, la=Math.atan2(z,Math.sqrt(x*x+y*y))/r; if(prev!=null){ while(lo-prev>180) lo-=360; while(lo-prev<-180) lo+=360; } prev=lo; pts.push([lo,la]);
+        V.push([x,y,z,1+3*t*(1-t)*cp]); }   // a point on the unit globe, and how far out from the centre the line is there
       if(pts.length>1) f.push({type:'Feature',geometry:{type:'LineString',coordinates:pts},properties:{}}); }
-    s.setData({type:'FeatureCollection',features:f}); if(!f.length){ s2.setData({type:'FeatureCollection',features:[]}); return; }
-    // The dash is redrawn each frame as eight short pieces, each a little brighter than the one behind it.
-    var t0=performance.now(), N=pts.length-1, P=function(u){ var x=Math.max(0,Math.min(1,u))*N, i=Math.min(N-1,Math.floor(x)), k=x-i; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*k]; };
-    (function dash(now){ var tr=Q.has('arct')?num('arct',0):(now-t0)/2400, u0=0.30+tr,   // ?arct=0.2 holds the dash at one moment, for checking only
-      u1=Math.min(1,0.65+tr), g=[];
-      if(u0<1){ for(var j=0;j<8;j++){ var a0=u0+(u1-u0)*j/8, a1=u0+(u1-u0)*(j+1)/8, c=[P(a0)], m=Math.ceil(a0*N+1e-6); for(;m<a1*N;m++) c.push(pts[m]); c.push(P(a1));
-          g.push({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{a:+(0.95*(a0+a1)/2).toFixed(3)}}); }
-        arcRAF=requestAnimationFrame(dash); }
-      s2.setData({type:'FeatureCollection',features:g}); })(t0); }
+    s.setData({type:'FeatureCollection',features:f}); if(!f.length) return;
+    var t0=performance.now(), N=V.length-1, gold=function(al){ return 'rgba(201,166,92,'+Math.min(1,al*ARCB).toFixed(3)+')'; }, lite=function(k,al){ return 'rgba('+Math.round(214+41*k)+','+Math.round(178+56*k)+','+Math.round(96+84*k)+','+Math.min(1,al*ARCB).toFixed(3)+')'; };
+    svg.style.display='block';
+    (function draw(now){ var c=map.getCenter(), r=Math.PI/180, l0=c.lng*r, p0=c.lat*r, R=diam(map.getZoom(),c.lat)/2, cc=map.project(c), cx=cc.x, cy=cc.y;
+      // where each point of the line falls on the screen for the current view; null where it is behind the globe
+      var ex=[-Math.sin(l0),Math.cos(l0),0], ny=[-Math.sin(p0)*Math.cos(l0),-Math.sin(p0)*Math.sin(l0),Math.cos(p0)], vz=[Math.cos(p0)*Math.cos(l0),Math.cos(p0)*Math.sin(l0),Math.sin(p0)], S=[];
+      for(var i=0;i<=N;i++){ var v=V[i], h=v[3], sx=(v[0]*ex[0]+v[1]*ex[1])*h, sy=(v[0]*ny[0]+v[1]*ny[1]+v[2]*ny[2])*h, sz=(v[0]*vz[0]+v[1]*vz[1]+v[2]*vz[2])*h;
+        S.push(sz<0&&sx*sx+sy*sy<1.02?null:[cx+R*sx,cy-R*sy]); }
+      function path(i0,i1){ var d='', pen=false; for(var i=i0;i<=i1;i++){ var q=S[i]; if(!q){ pen=false; continue; } d+=(pen?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1); pen=true; } return d; }
+      var W=Math.max(1.2,R/300*1.5)*ARCW;
+      gBase.setAttribute('d',path(0,N)); gBase.setAttribute('stroke',gold(0.62)); gBase.setAttribute('stroke-width',W.toFixed(2));
+      var tr=Q.has('arct')?num('arct',0):(now-t0)/2400, u0=0.30+tr, u1=Math.min(1,0.65+tr), head=null;   // ?arct=0.2 holds the dash at one moment, for checking only
+      for(var j=0;j<8;j++){ var dp=dashP[j]; if(u0>=1){ dp.setAttribute('d',''); continue; } var a0=u0+(u1-u0)*j/8, a1=u0+(u1-u0)*(j+1)/8, i0=Math.floor(a0*N), i1=Math.min(N,Math.ceil(a1*N)), k=(j+1)/8;
+        dp.setAttribute('d',path(i0,i1)); dp.setAttribute('stroke',lite(k,0.35+0.65*k)); dp.setAttribute('stroke-width',(W*(1.5+0.9*k)).toFixed(2)); if(j===7) head=S[i1]; }
+      if(head&&u0<1){ gHead.setAttribute('cx',head[0].toFixed(1)); gHead.setAttribute('cy',head[1].toFixed(1)); gHead.setAttribute('r',(W*1.9).toFixed(2)); gHead.setAttribute('fill',lite(1,1)); gHead.style.display=''; } else gHead.style.display='none';
+      arcRAF=requestAnimationFrame(draw); })(t0); }
 
   map.on('click',function(e){ if(!dataAdded||!UI) return; var f=map.queryRenderedFeatures(e.point,{layers:TAP}); if(!f.length){ UI.nudgeIdle(); return; }
     var p=f[0].properties, d=p.s?bySlug[p.s]:byId[p.fid]; if(d) UI.later(d,f[0].layer.type==='symbol'?'label':'tap'); });

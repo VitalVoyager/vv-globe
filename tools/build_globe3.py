@@ -59,6 +59,9 @@ button:not(:disabled):hover{filter:brightness(1.1)}
 .rim.on{opacity:1}
 .sun{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;display:none}
 .sun.on{display:block}
+.arcs{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;display:none;overflow:visible}
+.arcs .dash,.arcs circle{filter:drop-shadow(0 0 3px rgba(255,214,130,.85)) drop-shadow(0 0 9px rgba(214,170,80,.55))}
+.arcs path:first-child{filter:drop-shadow(0 0 2px rgba(201,166,92,.6))}
 .hint{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:999px;background:rgba(7,28,47,.9);border:1px solid rgba(179,144,76,.5);font-size:13px;color:var(--ink);opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap}
 .hint.on{opacity:1}
 .night{position:absolute;right:10px;top:12px;z-index:6;padding:8px 13px;border-radius:999px;border:1px solid rgba(179,144,76,.55);background:rgba(7,28,47,.92);color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}

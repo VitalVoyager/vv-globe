@@ -56,3 +56,9 @@ Reference: `vv-globe.js` (globe.gl 2.46.2). Values read from it and reproduced:
 Differences that remain: the line lies on the surface (the old one arched above it); the tour frames the whole disc inside the box
 (the old one, at altitude 1.3, was slightly larger than its box); the opening is the still picture, not the old fly-in from far away.
 `?arct=0.2` holds the dash at one moment, for checking only.
+
+## 2 Dec 2026 (late): raised gold line (scripts 0.14.0)
+- The tour's gold line now arches above the globe (same height rule as the previous globe: half the distance times 0.38), drawn on a transparent
+  layer over the map and re-placed every frame; its soft shadow lies on the surface. Gold base line, brighter and wider dash with a glowing head.
+- Tunables: `arcw` (width, default 1), `arcb` (brightness, default 1), `arch` (height of the arch, default 1; 0 = flat). `arct` holds the dash for checking.
+- Tour timing and the no-idle-turn default are unchanged.
