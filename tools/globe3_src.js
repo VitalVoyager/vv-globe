@@ -75,7 +75,7 @@ function place(){ var hr=HOST.getBoundingClientRect(), sr=stage.getBoundingClien
 // Atmosphere: a darker limb just inside the disc edge and a soft blue glow outside it, stronger on the sunlit (upper-left) side.
 (function(){ var f=HALO*100, g=function(a){ return 'rgba(127,178,255,'+a.toFixed(3)+')'; }, k=function(a){ return 'rgba(3,11,20,'+a.toFixed(3)+')'; };
   rim.style.background='radial-gradient(circle closest-side,'+k(0)+' '+(f*0.70).toFixed(1)+'%,'+k(RIM*0.45)+' '+(f*0.905).toFixed(1)+'%,'+k(RIM)+' '+(f*0.992).toFixed(1)+'%,'+g(GLOW*1.15)+' '+(f*1.008).toFixed(1)+'%,'+g(GLOW*0.5)+' '+(f+(100-f)*0.28).toFixed(1)+'%,'+g(GLOW*0.16)+' '+(f+(100-f)*0.6).toFixed(1)+'%,'+g(0)+' 100%)';
-  var m='linear-gradient(135deg,#000 22%,rgba(0,0,0,'+(1-0.5*Math.min(1,SUN)).toFixed(2)+') 88%)'; rim.style.webkitMaskImage=m; rim.style.maskImage=m;
+  RIMLIT='linear-gradient(135deg,#000 22%,rgba(0,0,0,'+(1-0.5*Math.min(1,SUN)).toFixed(2)+') 88%)'; rim.style.webkitMaskImage=RIMLIT; rim.style.maskImage=RIMLIT;
   // Sunlight: a touch of warmth on the lit side and a soft fall into shadow on the far side. It fades out as the view moves in.
   sun.style.background='radial-gradient(circle at 31% 27%,rgba(255,246,228,'+(0.10*SUN).toFixed(3)+') 0%,rgba(255,246,228,0) 36%,rgba(2,8,18,0) 50%,rgba(2,8,18,'+(0.30*SUN).toFixed(3)+') 74%,rgba(2,8,18,'+(0.62*SUN).toFixed(3)+') 100%)'; })();
 function showFallback(e){ PERF.err.push(String(e)); try{ $('fallback').style.display='flex'; ROOT.querySelector('.zoom').style.display='none'; $('key').style.display='none'; $('views').style.display='none'; $('chips').style.display='none'; $('night').style.display='none'; }catch(x){} window.__err=String(e); }
@@ -111,14 +111,21 @@ function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixel
   stars.classList.add('on'); }
 // Between "the whole disc fits" and "the disc fills the box" the box would cut the globe's edge in a straight line.
 // Flights never stop in that range (see fitZoom); while a hand zoom passes through it, the box edges fade out softly instead of cutting.
-function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d);
+// The glow is drawn wider than the planet, so it reaches the box edges before the planet does. It fades out towards each box edge
+// (measured in the box's own frame, whatever size the glow is) so the box never cuts it in a straight line.
+var RIMLIT='';
+function rimEdge(d,s){ var mn=Math.min(W,H), t=Math.max(0,Math.min(1,(d-D)/Math.max(1,mn*0.9-D))), k=0.07*(0.3+0.7*t), fx=W*k, fy=H*k, ax=(s-W)/2, ay=(s-H)/2;
+  var ln=function(dir,a,f){ return 'linear-gradient(to '+dir+',transparent '+a.toFixed(1)+'px,#000 '+(a+f).toFixed(1)+'px,#000 '+(s-a-f).toFixed(1)+'px,transparent '+(s-a).toFixed(1)+'px)'; };
+  var m=RIMLIT+','+ln('right',ax,fx)+','+ln('bottom',ay,fy);
+  rim.style.webkitMaskImage=m; rim.style.webkitMaskComposite='source-in'; rim.style.maskImage=m; rim.style.maskComposite='intersect'; }
+function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); rimEdge(d,s);
   sun.style.width=sun.style.height=d+'px'; var so=Math.max(0,Math.min(1,1.1-(Math.log2(d/D))/0.55)); sun.style.opacity=so.toFixed(3); sun.style.visibility=so>0?'visible':'hidden';
   stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
 function fitZoom(z,lat){ var diag=Math.hypot(W,H), zFit=zoomFor(Math.min(W,H)*0.86,lat), zFill=zoomFor(diag,lat); if(z<=zFit||z>=zFill) return z;
   return diam(z,lat)>diag*0.8?zFill:Math.min(z,zoomFor(D,lat)); }
 place(); rimSize(D); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); requestAnimationFrame(drawStars); });   // the stars are drawn after the first paint, never before the still
 // The box can move when fonts arrive or the window changes; the backdrop follows it.
-function replace(){ if(place()){ drawStars(); } starMask(lastD||D); }
+function replace(){ if(place()){ drawStars(); } starMask(lastD||D); rimEdge(lastD||D,(lastD||D)/HALO); }
 if('ResizeObserver' in window) new ResizeObserver(function(){ W=stage.clientWidth; H=stage.clientHeight; replace(); }).observe(HOST); else window.addEventListener('resize',replace);
 still.onload=function(){ PERF.t.still=Math.round(performance.now()-T0); warm(); requestAnimationFrame(function(){ still.classList.add('in'); }); };
 still.src=CFG.still||(BASE+'proto/'+(small?'still-1000.webp':'still-2000.webp'));
