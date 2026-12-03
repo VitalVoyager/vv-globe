@@ -29,12 +29,12 @@ var NIGHT=CFG.night||[
 // Tunables. Each can be overridden in the page address for tuning by eye, e.g. ?s2in=5.5&clouds=0.4&stars=0.6
 var MAXZ=num('maxz',12), S2IN=num('s2in',5.0), FAROUT=num('farout',3.5), HD=Q.has('hd');
 var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=num('stars',1), STARD=num('stard',1.4), STARB=num('starb',1.2), SUN=num('sun',0.6), SPACE=num('space',1), EDGE=num('edge',1);   // stars: 0 hides them; stard: how many; starb: how bright; sun: lit-side shading; space: how dark the backdrop goes; edge: how far the backdrop and stars fade into the page at the box edges (0 = hard box)
-// Motion, matched to the previous (globe.gl) homepage globe, which is the reference:
-//   no idle turn (it stood still between moves); the tour's first move 4.2 s after the globe appears; each tour move 2.3 s, eased in and
-//   out, straight to the country by the shortest way round with no dip; 6.5 s on a country that has a note, 4.3 s otherwise.
-// spin: degrees a second for an optional idle turn (0 = none, as before). tour: seconds before the tour's first move (tour=off: no
-// automatic tour). fly: milliseconds for a tour move.
-var SPIN=num('spin',0), TOUR=Q.get('tour')==='off'?-1:num('tour',4.2), FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650);
+// Motion (Robert, 2 Dec 2026): the globe loads, then turns slowly and continuously in one direction. No automatic tour: hopping from
+// country to country was confusing. Touching the globe, searching or opening a country stops the turn; it eases back in after a few
+// seconds of no activity.
+// spin: degrees a second (0 = no turn). idle: seconds of no activity before the turn resumes. lines: 1 = now and then a single gold
+// arc between two destinations, purely decorative (off by default). tour: seconds before the old spotlight tour's first move (off unless set).
+var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650);
 // The gold line of a tour move. arcw: width (1 = default). arcb: brightness. arch: how high it arches above the globe (1 = as the previous globe, 0 = flat on the surface).
 var ARCW=num('arcw',1), ARCB=num('arcb',1), ARCH=num('arch',1);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
@@ -359,15 +359,19 @@ function start(ml){
       map.jumpTo({center:[lng,lat],zoom:t>=1?o.zoom:Math.max(minZ,Math.min(nightOn?7.5:maxZ,zoomOf(a0+(a1-a0)*e,lat))),padding:{top:0,bottom:0,left:0,right:p0+(p1-p0)*e}});
       if(t<1){ me.raf=requestAnimationFrame(step); return; } tw=null; if(flying){ flying=false; flight(false); } })(t0); }
 
-  // Optional idle turn (off by default; the previous globe had none). It always turns the same way, eases in from rest, and gives way to
-  // anything else that moves the globe.
-  var spinWant=false, spinV=0, spinRAF=0, spinLast=0;
+  // The idle turn. It always turns the same way, eases in from rest over a couple of seconds, and gives way to anything else that
+  // moves the globe. It runs only at the far view and never while a country is open.
+  var spinWant=false, spinV=0, spinRAF=0, spinLast=0, lineNext=performance.now()+4000, lineT=null;
   function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
     var busy=flying||!!tw||map.isMoving(), ok=spinWant&&!busy&&!document.hidden&&!(UI&&UI.foc())&&map.getZoom()<Z0+0.9;   // never while a country is open or spotlit: it must stay centred
     var target=ok?SPIN:0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
     if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
+    // Optional decoration: one gold arc at a time between two destinations on the side facing the viewer, a few seconds apart.
+    if(LINES>0&&ok&&spinV>SPIN*0.6&&dataAdded&&now>lineNext){ lineNext=now+(5200+Math.random()*3600)/LINES; var c2=map.getCenter(), near=dest.filter(function(d){ return d.c&&Math.abs(d.c[0]-c2.lat)<50&&Math.abs(((d.c[1]-c2.lng+540)%360)-180)<60; });
+      for(var k=0;k<12&&near.length>3;k++){ var A=near[Math.floor(Math.random()*near.length)], B=near[Math.floor(Math.random()*near.length)], dg=Math.hypot(A.c[0]-B.c[0],((A.c[1]-B.c[1]+540)%360)-180);
+        if(dg>22&&dg<85){ arc([{a:A.c[0],b:A.c[1],c:B.c[0],d:B.c[1]}]); clearTimeout(lineT); lineT=setTimeout(function(){ svg.style.opacity='0'; setTimeout(function(){ arc(null); svg.style.opacity=''; },520); },2300); break; } } }
     if(spinWant||spinV>0.005) spinRAF=requestAnimationFrame(spinTick); }
-  function setSpin(on){ spinWant=!!on&&SPIN>0&&!reduce; if(spinWant&&!spinRAF){ spinLast=performance.now(); spinRAF=requestAnimationFrame(spinTick); } }
+  function setSpin(on){ if(!on&&lineT){ clearTimeout(lineT); lineT=null; arc(null); svg.style.opacity=''; } spinWant=!!on&&SPIN>0&&!reduce; if(spinWant&&!spinRAF){ spinLast=performance.now(); spinRAF=requestAnimationFrame(spinTick); } }
 
   // Night view: NASA Black Marble (city lights), added the first time it is asked for. It covers the far and middle views;
   // the day imagery and the zoom limit come back when it is switched off.

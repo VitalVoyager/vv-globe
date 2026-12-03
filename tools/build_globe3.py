@@ -59,7 +59,7 @@ button:not(:disabled):hover{filter:brightness(1.1)}
 .rim.on{opacity:1}
 .sun{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;display:none}
 .sun.on{display:block}
-.arcs{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;display:none;overflow:visible}
+.arcs{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;display:none;overflow:visible;transition:opacity .5s ease}
 .arcs .dash,.arcs circle{filter:drop-shadow(0 0 3px rgba(255,214,130,.85)) drop-shadow(0 0 9px rgba(214,170,80,.55))}
 .arcs path:first-child{filter:drop-shadow(0 0 2px rgba(201,166,92,.6))}
 .hint{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:999px;background:rgba(7,28,47,.9);border:1px solid rgba(179,144,76,.5);font-size:13px;color:var(--ink);opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap}
@@ -98,7 +98,7 @@ ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issue
 ui_a = sub1(ui_a, "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},2300);", "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},FLY);")
 ui_a = sub1(ui_a, "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },2400);", "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },(globe.lastMs||FLY)+100);")
 # The tour's order, dwell times and arc data are the previous globe's, unchanged.
-ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(SPIN>0?TOUR*1000:0); else nudgeIdle(); },9000); }")
+ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(Math.max(0,TOUR*1000)); else nudgeIdle(); },IDLE*1000); }")
 ui_a = sub1(ui_a, "function touched(){ stopSpot(); clearTimeout(idleT);", "function touched(){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false);")
 
 r1 = src.index("  var REG=[[")

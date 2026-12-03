@@ -62,3 +62,9 @@ Differences that remain: the line lies on the surface (the old one arched above 
   layer over the map and re-placed every frame; its soft shadow lies on the surface. Gold base line, brighter and wider dash with a glowing head.
 - Tunables: `arcw` (width, default 1), `arcb` (brightness, default 1), `arch` (height of the arch, default 1; 0 = flat). `arct` holds the dash for checking.
 - Tour timing and the no-idle-turn default are unchanged.
+
+## 2 Dec 2026 (Robert's decision): continuous turn, no tour (scripts 0.15.0)
+- The automatic country-to-country tour is off. The globe loads, then turns slowly and continuously in one direction (`spin`, default 3 degrees a second).
+  Touching it, searching or opening a country stops the turn; it eases back in after `idle` seconds (default 6) of no activity.
+- `lines=1` adds one decorative gold arc at a time between two destinations, a few seconds apart (off by default; `lines=2` doubles how often).
+- `tour=4.2` brings the old tour back for comparison.
