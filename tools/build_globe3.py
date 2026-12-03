@@ -72,6 +72,8 @@ button:not(:disabled):hover{filter:brightness(1.1)}
 .src.cr a{color:inherit}
 .date.home{color:var(--ink);font-size:15px}
 .stage.soft #globe,.stage.soft .still{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 7%,#000 93%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 7%,#000 93%,transparent 100%);mask-composite:intersect}
+@media(min-width:980px){h1{font-size:clamp(40px,4.6vw,68px)}}
+h1 span:nth-child(2){font-style:italic;color:var(--gold2)}
 .vring{width:0;height:0;position:relative}
 .vring i{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);opacity:0;animation:vring 1.9s ease-out infinite}
 .vring i+i{animation-delay:.95s}

@@ -93,3 +93,7 @@ Differences that remain: the line lies on the surface (the old one arched above 
 - After a country card is closed, the turn and the drift back out now start after `shut` seconds (default 2; 0.15.6) instead of `idle` (6). The turn eases in, so movement is first visible about a second later.
   `idle` still applies after a drag, a zoom or any other touch on the globe.
 - 0.15.7: the pause after a card closes is now held by the map engine itself (`shut`, default 2.5 s), so it is the same whether the country was opened by a click, the search box or a page button. Before this, a country opened from a page button resumed the turn at once.
+
+## 2 Dec 2026 (header and top review): headline (scripts 0.16.0)
+- Desktop headline up from 62 px to 68 px at most (4.6vw), the largest that still fits the text column beside the globe.
+- "Stay Safe." is set in italic, in the lighter gold, as the live site sets it in italic. The italic face of Cormorant Garamond 600 is now loaded.

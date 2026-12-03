@@ -50,7 +50,7 @@ var UR1='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-
 var UR2='U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF';
 function ff(name,w,file,ur){ return '@font-face{font-family:"'+name+'";font-weight:'+w+';font-display:swap;src:url('+FONTS+file+') format("woff2");unicode-range:'+ur+'}\n'; }
 var fst=document.createElement('style'); fst.textContent=ff('Jost Medium',500,'jost-latin-500-normal.woff2',UR1)+ff('Jost Medium',500,'jost-latin-ext-500-normal.woff2',UR2)+ff('Jost Semibold',600,'jost-latin-600-normal.woff2',UR1)+ff('Jost Semibold',600,'jost-latin-ext-600-normal.woff2',UR2); document.head.appendChild(fst);
-if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement('link'); fl.rel='stylesheet'; fl.setAttribute('data-vv-font','1'); fl.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Jost:wght@400;500&display=swap'; document.head.appendChild(fl); }
+if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement('link'); fl.rel='stylesheet'; fl.setAttribute('data-vv-font','1'); fl.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Jost:wght@400;500&display=swap'; document.head.appendChild(fl); }
 
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
