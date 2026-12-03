@@ -34,7 +34,7 @@ var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=n
 // seconds of no activity.
 // spin: degrees a second (0 = no turn). idle: seconds of no activity before the turn resumes. lines: 1 = now and then a single gold
 // arc between two destinations, purely decorative (off by default). tour: seconds before the old spotlight tour's first move (off unless set).
-var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650), OUTT=num('out',3.5), SHUT=Math.max(0.5,num('shut',3.5));   // out: seconds (time constant) for the drift back to the far view once the turn resumes; 0 = stay at the zoom it was left at
+var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650), OUTT=num('out',3.5), SHUT=Math.max(0.5,num('shut',2));   // the turn eases in over about a second, so the zoom out is first visible about 3.5 s after the card closes   // out: seconds (time constant) for the drift back to the far view once the turn resumes; 0 = stay at the zoom it was left at
 // The gold line of a tour move. arcw: width (1 = default). arcb: brightness. arch: how high it arches above the globe (1 = as the previous globe, 0 = flat on the surface).
 var ARCW=num('arcw',1), ARCB=num('arcb',1), ARCH=num('arch',1);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe

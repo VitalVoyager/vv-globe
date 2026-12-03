@@ -90,5 +90,5 @@ Differences that remain: the line lies on the surface (the old one arched above 
   It never moves while a country card is open, and any touch stops it.
 
 ## 2 Dec 2026 (Robert's request): shorter pause after a card is closed (scripts 0.15.5)
-- After a country card is closed, the turn and the drift back out now start after `shut` seconds (default 3.5) instead of `idle` (6).
+- After a country card is closed, the turn and the drift back out now start after `shut` seconds (default 2; 0.15.6) instead of `idle` (6). The turn eases in, so movement is first visible about a second later.
   `idle` still applies after a drag, a zoom or any other touch on the globe.
