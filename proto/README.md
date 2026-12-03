@@ -88,3 +88,7 @@ Differences that remain: the line lies on the surface (the old one arched above 
 - When the idle turn resumes after a country, a chip or a hand zoom, the globe now also eases back out to the opening distance and the opening
   latitude while it turns, starting gently. `out` sets how quickly (seconds, default 3.5; `out=0` keeps the zoom it was left at).
   It never moves while a country card is open, and any touch stops it.
+
+## 2 Dec 2026 (Robert's request): shorter pause after a card is closed (scripts 0.15.5)
+- After a country card is closed, the turn and the drift back out now start after `shut` seconds (default 3.5) instead of `idle` (6).
+  `idle` still applies after a drag, a zoom or any other touch on the globe.

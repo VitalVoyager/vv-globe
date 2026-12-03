@@ -98,7 +98,10 @@ ui_a = sub1(ui_a, "$('c-date').textContent=d.d?('State Department advisory issue
 ui_a = sub1(ui_a, "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},2300);", "globe.pointOfView({lat:d.c[0],lng:d.c[1],altitude:1.3},FLY);")
 ui_a = sub1(ui_a, "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },2400);", "    spotT=setTimeout(spotStep,d.k?6500:4300);\n  },(globe.lastMs||FLY)+100);")
 # The tour's order, dwell times and arc data are the previous globe's, unchanged.
-ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(Math.max(0,TOUR*1000)); else nudgeIdle(); },IDLE*1000); }")
+ui_a = sub1(ui_a, "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },9000); }", "idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) idleGo(Math.max(0,TOUR*1000)); else nudgeIdle(); },(s||IDLE)*1000); }")
+ui_a = sub1(ui_a, "function nudgeIdle(){ clearTimeout(idleT);", "function nudgeIdle(s){ clearTimeout(idleT);")
+# After a country card is closed the turn (and the drift back out) starts sooner than after a touch on the globe.
+ui_a = sub1(ui_a, "$('sheet').classList.remove('open'); if(globe){ repaint(); globe.ringsData([]); nudgeIdle(); } }", "$('sheet').classList.remove('open'); if(globe){ repaint(); globe.ringsData([]); nudgeIdle(SHUT); } }")
 ui_a = sub1(ui_a, "function touched(){ stopSpot(); clearTimeout(idleT);", "function touched(){ stopSpot(); clearTimeout(idleT); if(ENG) ENG.spin(false); nudgeIdle();")
 
 r1 = src.index("  var REG=[[")
