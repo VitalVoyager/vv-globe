@@ -34,7 +34,7 @@ var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=n
 // seconds of no activity.
 // spin: degrees a second (0 = no turn). idle: seconds of no activity before the turn resumes. lines: 1 = now and then a single gold
 // arc between two destinations, purely decorative (off by default). tour: seconds before the old spotlight tour's first move (off unless set).
-var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650);
+var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650), OUTT=num('out',3.5);   // out: seconds (time constant) for the drift back to the far view once the turn resumes; 0 = stay at the zoom it was left at
 // The gold line of a tour move. arcw: width (1 = default). arcb: brightness. arch: how high it arches above the globe (1 = as the previous globe, 0 = flat on the surface).
 var ARCW=num('arcw',1), ARCB=num('arcb',1), ARCH=num('arch',1);
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
@@ -369,11 +369,13 @@ function start(ml){
   // The idle turn. It always turns the same way, eases in from rest over a couple of seconds, and gives way to anything else that
   // moves the globe. It turns more slowly when closer in, so the surface passes at the same pace, and never while a country is open.
   var held=false; mapEl.addEventListener('pointerdown',function(){ held=true; },true); window.addEventListener('pointerup',function(){ held=false; },true); window.addEventListener('pointercancel',function(){ held=false; },true);
-  var spinWant=false, spinV=0, spinRAF=0, spinLast=0, lineNext=performance.now()+4000, lineT=null;
+  var spinWant=false, spinV=0, outK=0, spinRAF=0, spinLast=0, lineNext=performance.now()+4000, lineT=null;
   function spinTick(now){ spinRAF=0; var dt=Math.min(0.05,(now-spinLast)/1000); spinLast=now;
     var busy=flying||!!tw||map.isMoving(), ok=spinWant&&!busy&&!held&&!document.hidden&&!(UI&&UI.foc());   // never while a country is open or spotlit: it must stay centred
-    var target=ok?SPIN*Math.min(1,Math.pow(2,Z0-map.getZoom())):0; if(busy) spinV=0; else spinV+=(target-spinV)*Math.min(1,dt/2.2);   // takes a few seconds to reach speed, and to stop
-    if(!busy&&spinV>0.005){ var c=map.getCenter(); map.jumpTo({center:[c.lng-spinV*dt,c.lat]}); }
+    var target=ok?SPIN*Math.min(1,Math.pow(2,Z0-map.getZoom())):0; if(busy){ spinV=0; outK=0; } else { spinV+=(target-spinV)*Math.min(1,dt/2.2); outK+=((ok?1:0)-outK)*Math.min(1,dt/2.2); }   // takes a few seconds to reach speed, and to stop
+    // While it turns it also drifts back to the opening view: out to the far distance and back to the opening latitude, starting gently.
+    if(!busy&&spinV>0.005){ var c=map.getCenter(), z=map.getZoom(), e=(ok&&OUTT>0)?Math.min(1,dt/OUTT)*outK:0, la=c.lat+(START.lat-c.lat)*e, zh=zoomFor(D,la), mv={center:[c.lng-spinV*dt,la]};
+      if(e>0&&z>zh){ mv.zoom=z-zh<0.003?zh:z+(zh-z)*e; } map.jumpTo(mv); }
     // Optional decoration: one gold arc at a time between two destinations on the side facing the viewer, a few seconds apart.
     if(LINES>0&&ok&&map.getZoom()<Z0+0.9&&spinV>SPIN*0.6&&dataAdded&&now>lineNext){ lineNext=now+(5200+Math.random()*3600)/LINES; var c2=map.getCenter(), near=dest.filter(function(d){ return d.c&&Math.abs(d.c[0]-c2.lat)<50&&Math.abs(((d.c[1]-c2.lng+540)%360)-180)<60; });
       for(var k=0;k<12&&near.length>3;k++){ var A=near[Math.floor(Math.random()*near.length)], B=near[Math.floor(Math.random()*near.length)], dg=Math.hypot(A.c[0]-B.c[0],((A.c[1]-B.c[1]+540)%360)-180);

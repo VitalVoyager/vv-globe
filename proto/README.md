@@ -83,3 +83,8 @@ Differences that remain: the line lies on the surface (the old one arched above 
 - Fix: the glow's mask now combines the lit-side shading with a fade towards each box edge, measured in the box's frame and recomputed on every
   zoom step and window resize. At the far view the fade is 2% of the box (no visible change); it grows to 7% as the planet nears the box edge.
 - 0.15.2 carried this change with a slip (the lit-side mask was reset before use, so the fade never applied); 0.15.3 is the working version.
+
+## 2 Dec 2026 (Robert's request): the turn drifts back out to the far view (scripts 0.15.4)
+- When the idle turn resumes after a country, a chip or a hand zoom, the globe now also eases back out to the opening distance and the opening
+  latitude while it turns, starting gently. `out` sets how quickly (seconds, default 3.5; `out=0` keeps the zoom it was left at).
+  It never moves while a country card is open, and any touch stops it.
