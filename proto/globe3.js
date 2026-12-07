@@ -583,10 +583,20 @@ function mailForm(d){ var f=elx('form','mail'), l=elx('label','t','Email me thes
     track('globe_dates_email',{country:d.n,updates:cb.checked?1:0});
     var MAILURL=CFG.mailUrl||'https://vv-email-dates.robert-page.workers.dev/dates', PLANS=CFG.plans||'#plans';
     function show(bold,text,link){ f.textContent=''; var p=elx('p','done'); if(bold) p.appendChild(elx('b',null,bold+' ')); p.appendChild(document.createTextNode(text)); if(link){ p.appendChild(document.createElement('br')); var a=elx('a',null,'See membership'); a.href=link; a.style.cssText='display:inline-block;margin-top:8px;color:inherit;font-weight:500;text-decoration:underline'; a.addEventListener('click',function(ev){ track('globe_dates_membership',{country:d.n}); var t=null; try{ t=document.querySelector(link); }catch(e){} if(!t) t=Array.prototype.filter.call(document.querySelectorAll('h2,h3'),function(h){ return /plan/i.test(h.textContent); })[0]; if(t){ ev.preventDefault(); t.scrollIntoView({behavior:'smooth',block:'start'}); } }); p.appendChild(a); } f.appendChild(p); }
+    // Signed-in paying members skip the one-country rule. Only on vital-voyager.com, where the sign-in lives.
+    // The token is the visitor's own sign-in; the Worker checks it with the membership database. Any failure sends no token.
+    function memberToken(){ try{ if(!/(^|\.)vital-voyager\.com$/.test(location.hostname)) return Promise.resolve(null);
+      return fetch('/app/api/auth/session',{credentials:'include'}).then(function(r){ return r.ok?r.json():null; }).then(function(s){
+        if(!s||!s.authenticated||!/^(voyager|elite)$/i.test(s.tier||'')) return null;
+        var parts=[]; document.cookie.split(';').forEach(function(c){ var i=c.indexOf('='), k=c.slice(0,i).trim(), m=/^sb-[a-z0-9]+-auth-token(?:\.(\d+))?$/.exec(k); if(m) parts.push([+(m[1]||0),decodeURIComponent(c.slice(i+1))]); });
+        if(!parts.length) return null; parts.sort(function(a,b){ return a[0]-b[0]; });
+        var v=parts.map(function(x){ return x[1]; }).join(''); if(v.indexOf('base64-')===0){ v=v.slice(7).replace(/-/g,'+').replace(/_/g,'/'); v=decodeURIComponent(escape(atob(v))); }
+        var j=JSON.parse(v); if(Array.isArray(j)) return j[0]||null; return j.access_token||null; }).catch(function(){ return null; }); }catch(e){ return Promise.resolve(null); } }
     function fail(){ b.disabled=false; b.textContent='Send'; var e=f.querySelector('.err'); if(!e){ e=elx('p','done err'); e.style.marginTop='8px'; f.appendChild(e); } e.textContent='That did not send. Please check the address and try again.'; }
     var now=new Date(), td=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
     b.disabled=true; b.textContent='Sending';
-    fetch(MAILURL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:inp.value,slug:d.s,dep:dep,today:td,updates:cb.checked})})
+    memberToken().then(function(tok){ var hd={'Content-Type':'application/json'}; if(tok) hd.Authorization='Bearer '+tok;
+      return fetch(MAILURL,{method:'POST',headers:hd,body:JSON.stringify({email:inp.value,slug:d.s,dep:dep,today:td,updates:cb.checked})}); })
       .then(function(r){ return r.json().catch(function(){ return {}; }); })
       .then(function(j){ j=j||{};
         if(j.ok){ show('Sent.','Your dates for '+d.n+' are on their way. Check your inbox.'); return; }

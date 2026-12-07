@@ -101,3 +101,16 @@ Differences that remain: the line lies on the surface (the old one arched above 
 ## 6 Dec 2026: "Email me these dates" sends for real (scripts 0.17.0)
 - The form on the country card now posts to the `vv-email-dates` Cloudflare Worker (`CFG.mailUrl` overrides the address). Success shows "Sent."; a second country for the same address shows the approved members message with a "See membership" link (`CFG.plans`, default `#plans`, falling back to the page's plans heading); a resend or daily cap shows "We've already sent these dates."
 - The Worker sends from dates@vital-voyager.com, limits each address to one country, and accepts requests only from the site and staging addresses. Its source is kept in `worker/vv-email-dates.js`.
+
+## 7 Dec 2026: members skip the one-country rule on "Email me these dates" (branch globe3-0.18.0-member-bypass)
+
+Robert chose "checked by server". On vital-voyager.com only, when the site reports a signed-in Voyager or Elite
+account, the form sends that visitor's own sign-in token with the request. The Worker (worker/vv-email-dates.js)
+asks the membership database who the token belongs to and what plan the account is on; nothing the page claims is
+trusted. A confirmed member skips the one-country rule and is limited to 20 emails a day per account. Any failure
+(no token, expired sign-in, database unreachable, Explorer account) falls back to the ordinary rule.
+
+Worker settings: SUPABASE_ANON_KEY (required; the check is off until it is set), MEMBER_BYPASS=off (switch),
+PAID_TIERS and SUPABASE_URL (optional). The staging address cannot see a sign-in, so the member path only runs on
+the live domain. Not yet confirmed against the real database: that profiles is keyed by `id` and that a signed-in
+account can read its own row.

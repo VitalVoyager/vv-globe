@@ -170,7 +170,7 @@ function cors(origin) {
   return {
     "Access-Control-Allow-Origin": ok ? origin : ALLOWED_ORIGINS[0],
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
   };
 }
@@ -182,6 +182,39 @@ async function loadDestination(env, slug) {
   if (!res.ok) throw new Error("data " + res.status);
   const data = await res.json();
   return (data.dest || []).find((x) => x.s === slug) || null;
+}
+
+// ---------- membership ----------
+// A signed-in paying member skips the one-country rule (Robert, 7 Dec 2026: checked by the server).
+// The page sends the visitor's own sign-in token; this Worker asks the membership database (Supabase)
+// who the token belongs to and what plan that account is on. Nothing the page says about the plan is
+// trusted. Any failure means "not a member", so the ordinary limits apply.
+// Settings: SUPABASE_ANON_KEY (the project's public key; without it this check is off),
+// SUPABASE_URL (optional override), PAID_TIERS (optional, default "voyager,elite"),
+// MEMBER_BYPASS = "off" switches the check off without a code change.
+const DEFAULT_SUPABASE_URL = "https://xodqbhjkufgnbfdyslfg.supabase.co";
+export async function memberCheck(request, env) {
+  try {
+    if (!env.SUPABASE_ANON_KEY || String(env.MEMBER_BYPASS || "").toLowerCase() === "off") return null;
+    const m = /^Bearer ([A-Za-z0-9._-]{20,4096})$/.exec(request.headers.get("Authorization") || "");
+    if (!m) return null;
+    const base = String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+    const headers = { apikey: env.SUPABASE_ANON_KEY, Authorization: "Bearer " + m[1] };
+    const u = await fetch(base + "/auth/v1/user", { headers });
+    if (!u.ok) { console.log(JSON.stringify({ event: "member_check", stage: "sign-in not accepted", status: u.status })); return null; }
+    const user = await u.json();
+    if (!user || !/^[0-9a-f-]{36}$/i.test(user.id || "")) return null;
+    const r = await fetch(base + "/rest/v1/profiles?select=subscription_tier&id=eq." + user.id, { headers });
+    if (!r.ok) { console.log(JSON.stringify({ event: "member_check", stage: "profile read failed", status: r.status })); return null; }
+    const rows = await r.json();
+    const tier = String((rows && rows[0] && rows[0].subscription_tier) || "").toLowerCase();
+    const paid = String(env.PAID_TIERS || "voyager,elite").toLowerCase().split(",").map((x) => x.trim());
+    console.log(JSON.stringify({ event: "member_check", stage: "profile read", rows: Array.isArray(rows) ? rows.length : -1, tier: tier || "(none)" }));
+    return paid.includes(tier) ? { id: user.id, tier } : null;
+  } catch (e) {
+    console.error("member check failed", e && e.message);
+    return null;
+  }
 }
 
 function b64(s) {
@@ -216,7 +249,7 @@ export default {
     if (dep < today) return json({ ok: false, error: "past" }, 400, origin);
     if (dep > today + 730 * DAY) return json({ ok: false, error: "far" }, 400, origin);
 
-    const EXEMPT = String(env.EXEMPT || "corporate@vitalvoyagertravel.com,robert.page@vitalvoyagertravel.com").toLowerCase().split(",").map((x) => x.trim()); const exempt = EXEMPT.includes(email); const hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join(""); const at = email.lastIndexOf("@"); let local = email.slice(0, at).split("+")[0]; const dom = email.slice(at + 1); if (dom === "gmail.com" || dom === "googlemail.com") local = local.replace(/\./g, ""); const ekey = "e:" + (await hex(local + "@" + dom)); const ipkey = "ip:" + (await hex(request.headers.get("CF-Connecting-IP") || "none")) + ":" + new Date().toISOString().slice(0, 10); let rec = null, ipn = 0; if (!exempt) { rec = await env.LIMITS.get(ekey, "json"); if (rec && rec.slug !== slug) return json({ ok: false, error: "one_country", slug: rec.slug }, 403, origin); const recent = rec ? (rec.sends || []).filter((t) => t > Date.now() - 30 * DAY) : []; if (recent.length >= 3) return json({ ok: false, error: "resend_limit" }, 429, origin); ipn = parseInt((await env.LIMITS.get(ipkey)) || "0", 10); if (ipn >= 5) return json({ ok: false, error: "daily_limit" }, 429, origin); } // Guard against a double submit: one send per address, destination and date in 10 minutes.
+    const EXEMPT = String(env.EXEMPT || "corporate@vitalvoyagertravel.com,robert.page@vitalvoyagertravel.com").toLowerCase().split(",").map((x) => x.trim()); const exempt = EXEMPT.includes(email); const hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join(""); const at = email.lastIndexOf("@"); let local = email.slice(0, at).split("+")[0]; const dom = email.slice(at + 1); if (dom === "gmail.com" || dom === "googlemail.com") local = local.replace(/\./g, ""); const ekey = "e:" + (await hex(local + "@" + dom)); const ipkey = "ip:" + (await hex(request.headers.get("CF-Connecting-IP") || "none")) + ":" + new Date().toISOString().slice(0, 10); let rec = null, ipn = 0, mn = 0; const member = exempt ? null : await memberCheck(request, env); const mkey = member ? "m:" + member.id + ":" + new Date().toISOString().slice(0, 10) : null; if (member) { mn = parseInt((await env.LIMITS.get(mkey)) || "0", 10); if (mn >= 20) return json({ ok: false, error: "daily_limit" }, 429, origin); } else if (!exempt) { rec = await env.LIMITS.get(ekey, "json"); if (rec && rec.slug !== slug) return json({ ok: false, error: "one_country", slug: rec.slug }, 403, origin); const recent = rec ? (rec.sends || []).filter((t) => t > Date.now() - 30 * DAY) : []; if (recent.length >= 3) return json({ ok: false, error: "resend_limit" }, 429, origin); ipn = parseInt((await env.LIMITS.get(ipkey)) || "0", 10); if (ipn >= 5) return json({ ok: false, error: "daily_limit" }, 429, origin); } // Guard against a double submit: one send per address, destination and date in 10 minutes.
     const key = new Request(`https://dedupe.invalid/${encodeURIComponent(email)}/${slug}/${body.dep}`);
     const cache = caches.default;
     if (await cache.match(key)) return json({ ok: true, duplicate: true }, 200, origin);
@@ -238,11 +271,11 @@ export default {
       console.error("send failed", e && e.code, e && e.message);
       return json({ ok: false, error: "send" }, 502, origin);
     }
-    ctx.waitUntil(cache.put(key, new Response("1", { headers: { "Cache-Control": "max-age=600" } }))); if (!exempt) { const sends = ((rec && rec.sends) || []).filter((t) => t > Date.now() - 30 * DAY).concat(Date.now()); ctx.waitUntil(env.LIMITS.put(ekey, JSON.stringify({ slug, sends }))); ctx.waitUntil(env.LIMITS.put(ipkey, String(ipn + 1), { expirationTtl: 172800 })); }
+    ctx.waitUntil(cache.put(key, new Response("1", { headers: { "Cache-Control": "max-age=600" } }))); if (member) { ctx.waitUntil(env.LIMITS.put(mkey, String(mn + 1), { expirationTtl: 172800 })); } else if (!exempt) { const sends = ((rec && rec.sends) || []).filter((t) => t > Date.now() - 30 * DAY).concat(Date.now()); ctx.waitUntil(env.LIMITS.put(ekey, JSON.stringify({ slug, sends }))); ctx.waitUntil(env.LIMITS.put(ipkey, String(ipn + 1), { expirationTtl: 172800 })); }
 
     // Leads list: not connected yet. Waiting on a check of the member app's /app/api/leads route.
     // When connected, save { email, slug, dep, updates: !!body.updates, source: "globe-dates" } here.
-    console.log(JSON.stringify({ event: "dates_email_sent", slug, updates: !!body.updates }));
+    console.log(JSON.stringify({ event: "dates_email_sent", slug, updates: !!body.updates, member: member ? member.tier : null }));
     return json({ ok: true }, 200, origin);
   },
 };
