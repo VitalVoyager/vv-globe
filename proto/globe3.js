@@ -573,7 +573,7 @@ function setButtons(){ var d=selected; if(!d||d.none) return; var go=$('c-go'), 
   if(d.mo===false){ go.className='go'; go.textContent='Read the free dossier'; fr.className='go alt'; acts.appendChild(go); acts.appendChild(fr); }
   else { fr.className='go'; go.className='go alt'; go.textContent='Full dossier (members)'; acts.appendChild(fr); acts.appendChild(go); } }
 $('c-free').addEventListener('click',function(){ track('globe_start_free',{country:selected?selected.n:''}); });
-// "Email me these dates". Mockup only: nothing is sent or stored, and the address never goes into analytics.
+// "Email me these dates": posts to the vv-email-dates Worker; the address never goes into analytics.
 function mailForm(d){ var f=elx('form','mail'), l=elx('label','t','Email me these dates'); l.htmlFor='dates-email';
   var row=elx('div','rowf'), inp=elx('input'), b=elx('button',null,'Send'); inp.type='email'; inp.id='dates-email'; inp.required=true; inp.placeholder='you@example.com'; inp.autocomplete='email'; b.type='submit';
   row.appendChild(inp); row.appendChild(b);
@@ -581,7 +581,19 @@ function mailForm(d){ var f=elx('form','mail'), l=elx('label','t','Email me thes
   f.appendChild(l); f.appendChild(row); f.appendChild(opt);
   f.addEventListener('submit',function(ev){ ev.preventDefault(); if(!inp.value||!inp.checkValidity()){ if(inp.reportValidity) inp.reportValidity(); return; }
     track('globe_dates_email',{country:d.n,updates:cb.checked?1:0});
-    f.textContent=''; var p=elx('p','done'); p.appendChild(elx('b',null,'Mockup: nothing was sent. ')); p.appendChild(document.createTextNode('On the live site your three dates for '+d.n+' would arrive by email.')); f.appendChild(p); });
+    var MAILURL=CFG.mailUrl||'https://vv-email-dates.robert-page.workers.dev/dates', PLANS=CFG.plans||'#plans';
+    function show(bold,text,link){ f.textContent=''; var p=elx('p','done'); if(bold) p.appendChild(elx('b',null,bold+' ')); p.appendChild(document.createTextNode(text)); if(link){ p.appendChild(document.createElement('br')); var a=elx('a',null,'See membership'); a.href=link; a.style.cssText='display:inline-block;margin-top:8px;color:inherit;font-weight:500;text-decoration:underline'; a.addEventListener('click',function(ev){ track('globe_dates_membership',{country:d.n}); var t=null; try{ t=document.querySelector(link); }catch(e){} if(!t) t=Array.prototype.filter.call(document.querySelectorAll('h2,h3'),function(h){ return /plan/i.test(h.textContent); })[0]; if(t){ ev.preventDefault(); t.scrollIntoView({behavior:'smooth',block:'start'}); } }); p.appendChild(a); } f.appendChild(p); }
+    function fail(){ b.disabled=false; b.textContent='Send'; var e=f.querySelector('.err'); if(!e){ e=elx('p','done err'); e.style.marginTop='8px'; f.appendChild(e); } e.textContent='That did not send. Please check the address and try again.'; }
+    var now=new Date(), td=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
+    b.disabled=true; b.textContent='Sending';
+    fetch(MAILURL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:inp.value,slug:d.s,dep:dep,today:td,updates:cb.checked})})
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){ j=j||{};
+        if(j.ok){ show('Sent.','Your dates for '+d.n+' are on their way. Check your inbox.'); return; }
+        if(j.error==='one_country'){ var first=dest.filter(function(x){ return x.s===j.slug; })[0]; show(null,"You've already had your free dates email"+(first?', for '+first.n:'')+'. Want another destination? Members get all '+dest.length+'.',PLANS); return; }
+        if(j.error==='resend_limit'||j.error==='daily_limit'){ show(null,"We've already sent these dates. Check your inbox, or try again tomorrow."); return; }
+        fail(); })
+      .catch(fail); });
   return f; }
 // "When do you leave?": puts real dates on the dossier's three checklist stages.
 // Visitors see the dates and how many items sit under each; members see the items.

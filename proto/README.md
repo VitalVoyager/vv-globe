@@ -97,3 +97,7 @@ Differences that remain: the line lies on the surface (the old one arched above 
 ## 2 Dec 2026 (header and top review): headline (scripts 0.16.0)
 - Desktop headline up from 62 px to 68 px at most (4.6vw), the largest that still fits the text column beside the globe.
 - "Stay Safe." is set in italic, in the lighter gold, as the live site sets it in italic. The italic face of Cormorant Garamond 600 is now loaded.
+
+## 6 Dec 2026: "Email me these dates" sends for real (scripts 0.17.0)
+- The form on the country card now posts to the `vv-email-dates` Cloudflare Worker (`CFG.mailUrl` overrides the address). Success shows "Sent."; a second country for the same address shows the approved members message with a "See membership" link (`CFG.plans`, default `#plans`, falling back to the page's plans heading); a resend or daily cap shows "We've already sent these dates."
+- The Worker sends from dates@vital-voyager.com, limits each address to one country, and accepts requests only from the site and staging addresses. Its source is kept in `worker/vv-email-dates.js`.
