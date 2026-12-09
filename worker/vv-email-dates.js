@@ -240,8 +240,17 @@ export default {
     }
     ctx.waitUntil(cache.put(key, new Response("1", { headers: { "Cache-Control": "max-age=600" } }))); if (!exempt) { const sends = ((rec && rec.sends) || []).filter((t) => t > Date.now() - 30 * DAY).concat(Date.now()); ctx.waitUntil(env.LIMITS.put(ekey, JSON.stringify({ slug, sends }))); ctx.waitUntil(env.LIMITS.put(ipkey, String(ipn + 1), { expirationTtl: 172800 })); }
 
-    // Leads list: not connected yet. Waiting on a check of the member app's /app/api/leads route.
-    // When connected, save { email, slug, dep, updates: !!body.updates, source: "globe-dates" } here.
+    // Requests are kept in this Worker's own storage (Robert, 8 Dec 2026: "Save in Cloudflare, go live")
+    // until the member app's leads list is connected. One row per request, never overwritten, under
+    // keys that start "lead:" and sort by time. Storage: LEADS if that binding exists, otherwise LIMITS.
+    // `updates` is the visitor's tick for further emails; no marketing to a row where it is false.
+    // The test addresses in EXEMPT are not saved. A failed save never fails the request: the email has gone.
+    if (!exempt) {
+      const when = new Date().toISOString();
+      const lead = { email, slug, dep: body.dep, updates: body.updates === true, source: "globe-dates", at: when };
+      ctx.waitUntil((env.LEADS || env.LIMITS).put("lead:" + when + ":" + ekey.slice(2, 14), JSON.stringify(lead))
+        .catch((e) => console.error("lead save failed", e && e.message)));
+    }
     console.log(JSON.stringify({ event: "dates_email_sent", slug, updates: !!body.updates }));
     return json({ ok: true }, 200, origin);
   },
