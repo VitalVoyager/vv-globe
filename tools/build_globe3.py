@@ -81,7 +81,7 @@ h1 span:nth-child(2){font-style:italic;color:var(--gold2)}
 @media(max-width:420px){.night{padding:7px 10px;font-size:12.5px}}
 @media(max-width:979px){.night{top:auto;bottom:112px;right:10px}}
 /* Phones: the view buttons and the colour key sit in their own band above the globe, not over its top (Robert, 9 Dec 2026). */
-@media(max-width:759px){.stage{margin-top:92px}.views{top:-86px}.key{top:-42px}}
+@media(max-width:759px){.stage{margin-top:92px;overflow:visible}.views{top:-86px}.key{top:-42px}}
 @media(prefers-reduced-motion:reduce){.still,.rim,.stars,#globe{transition:none}.vring i{animation:none}}
 """
 
