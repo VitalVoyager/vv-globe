@@ -1,0 +1,108 @@
+# Globe data refresh, 29 Dec 2026
+
+- RESULT: written
+- Destinations in CMS: 227. In the globe file: 227.
+- Fields changed: 96 across 68 destinations.
+- Held back (unpublished edits, draft or archived): none
+- In CMS but not on the globe (needs a map shape): none
+- On the globe but not in CMS: none
+- Contact text now shown without a call button (review): panama-f597c P, dominican-republic P, democratic-republic-of-the-congo E, democratic-republic-of-the-congo A, afghanistan P, iran P, north-korea P, syria P, iraq P, libya P, burkina-faso P, burundi P, eritrea P, lesotho E, mexico A, mexico P, belarus P
+
+## Changes
+
+- panama-f597c `p`: "(507) 317-5000 (main, U.S. Embassy Panama; State Dept lists the same number for emergency -> "(507) 317-5000 (main, U.S. Embassy Panama; State Dept lists the same number for emergency
+- colombia `e`: "123" -> "123 (all emergencies, medical emergencies) — State Dept"
+- dominican-republic `p`: "(809) 567-7775 (main, U.S. Embassy Santo Domingo; State Dept lists the same number for em -> "(809) 567-7775 (main, U.S. Embassy Santo Domingo; State Dept lists the same number for em
+- iceland `e`: "112" -> "112 (police, ambulance, all emergencies, emergency medical services) — State Dept"
+- italy `e`: "112" -> "112 (police, ambulance, emergencies) — State Dept"
+- philippines `e`: "911" -> "911 (police or ambulance, emergency medical services) — State Dept"
+- indonesia `e`: "110" -> "110 (police); 113 (ambulance); 118 or 119 (emergency medical services) — State Dept"
+- israel `q`: [6, 4, 5] -> [7, 5, 5]
+- ecuador `e`: "911" -> "911 (emergency services, emergency medical services) — State Dept"
+- united-arab-emirates `d`: "2026-10-23" -> "2026-12-21"
+- jordan `e`: "911" -> "911 (emergencies, emergency medical services) — State Dept"
+- jordan `p`: "+962-6-590-6000 (main, U.S. Embassy Amman); +962-6-590-6500 (emergency after hours); +962 -> "+962-6-590-6000 (main, U.S. Embassy Amman); +962-6-590-6500 (emergency after hours); +962
+- nepal `e`: "100 (police); 1144 (tourist police); +977-01-534-7041 (tourist police); +977-98-512-89444 -> "100 (police); 1144 (tourist police); +977-01-534-7041 (tourist police); +977-98-512-89444
+- nepal `a`: "102" -> "102 (emergency medical services — State Dept)"
+- egypt `e`: "123 (all emergencies — State Dept safety section; its health section lists 123 for medica -> "122 (police); 123 (ambulance) — State Dept safety section; its health section lists 123 f
+- morocco `q`: [4, 6, 6] -> [6, 6, 6]
+- uganda `q`: [9, 10, 9] -> [11, 10, 9]
+- cuba `l`: 2 -> 3
+- cuba `d`: "2025-05-07" -> "2026-12-28"
+- cuba `q`: [4, 9, 8] -> [5, 9, 8]
+- guatemala `d`: "2026-03-12" -> "2026-12-01"
+- canada `e`: "911" -> "911 (emergencies and to report crimes to the local police) — State Dept"
+- sweden `e`: "112" -> "112 (police, ambulance, emergency medical services) — State Dept"
+- myanmar `q`: [13, 6, 7] -> [14, 6, 7]
+- zimbabwe `d`: "2023-06-27" -> "2026-12-01"
+- puerto-rico `e`: "911" -> "911 (police, medical emergencies, firefighters) — Puerto Rico 9-1-1 Emergency Systems Bur
+- us-virgin-islands `e`: "911" -> "911 (police, fire, medical) — VITEMA"
+- mali `q`: [12, 5, 4] -> [14, 5, 4]
+- democratic-republic-of-the-congo `e`: "There is no national emergency number in the DRC. State Dept's own emergency reference li -> "There is no national emergency number in the DRC. State Dept's country page prints no eme
+- democratic-republic-of-the-congo `a`: "No ambulance number exists. FCDO states there is no general emergency medical number in K -> "No ambulance number exists. FCDO states there is no general emergency medical number in K
+- democratic-republic-of-the-congo `p`: "+243 97-261-6145 (business hours); +243 81-884-4609 (business hours, alternate line liste -> "+243-081-556-0151 (main; State Dept lists the same number for emergency after hours). Fro
+- democratic-republic-of-the-congo `q`: [12, 6, 6] -> [13, 6, 6]
+- oman `d`: "2026-10-23" -> "2026-12-11"
+- nigeria `e`: "112" -> "112 (police or ambulance, emergency medical services) — State Dept"
+- georgia `e`: "112" -> "112 (all emergencies, emergency medical services) — State Dept"
+- afghanistan `p`: "The U.S. Embassy in Kabul suspended operations on August 31, 2021. U.S. Embassy Doha, Qat -> "The U.S. Embassy in Kabul suspended operations on August 31, 2021. U.S. Embassy Doha, Qat
+- afghanistan `q`: [9, 7, 6] -> [12, 7, 7]
+- barbados `l`: 1 -> 2
+- barbados `d`: "2026-04-10" -> "2026-12-11"
+- st-kitts-and-nevis `q`: [5, 4, 4] -> [5, 3, 4]
+- somalia `q`: [12, 4, 5] -> [14, 4, 5]
+- trinidad-and-tobago `l`: 3 -> 2
+- trinidad-and-tobago `d`: "2026-04-13" -> "2026-12-18"
+- yemen `q`: [11, 5, 5] -> [13, 5, 5]
+- south-sudan `q`: [11, 5, 5] -> [14, 5, 5]
+- haiti `d`: "2026-07-10" -> "2026-12-01"
+- haiti `p`: "+509-2229-8000 or +509-2229-8900 (main, U.S. Embassy Port-au-Prince); +509-2229-8000 (eme -> "+509-2229-8000 or +509-2229-8900 (main, U.S. Embassy Port-au-Prince); +509-2229-8000 (eme
+- haiti `q`: [9, 6, 5] -> [12, 6, 5]
+- dominica `e`: "999" -> "999 (police, emergency medical services) — State Dept"
+- antigua-and-barbuda `d`: "2026-05-20" -> "2026-12-02"
+- bermuda `d`: "2026-04-10" -> "2026-12-01"
+- bermuda `e`: "911" -> "911 (police, ambulance, emergency medical services) — State Dept"
+- bulgaria `e`: "112" -> "112 (police or ambulance, emergency medical services) — State Dept"
+- ukraine `q`: [7, 5, 5] -> [9, 5, 5]
+- iran `p`: "There is no U.S. embassy or consulate in Iran. The Swiss government, through its Embassy  -> "There is no U.S. embassy or consulate in Iran. The Swiss government, through its Embassy 
+- iran `q`: [9, 5, 6] -> [10, 5, 6]
+- bahrain `e`: "999" -> "999 (emergency services, emergency medical services) — State Dept"
+- north-korea `p`: "No US Embassy in North Korea and no US diplomatic or consular relations. Embassy of Swede -> "No US Embassy in North Korea and no US diplomatic or consular relations. Embassy of Swede
+- syria `p`: "NO US EMBASSY SINCE 2012. Czechia is the US protecting power — US Interests Section, Czec -> "NO US EMBASSY SINCE 2012. Czechia is the US protecting power — US Interests Section, Czec
+- syria `q`: [8, 6, 5] -> [11, 6, 5]
+- iraq `a`: "122 (emergency services). Ambulance services are: Not present throughout the country or a -> "122 (ambulance; emergency medical services). Ambulance services are available in all majo
+- iraq `p`: "US Embassy Baghdad: Al-Kindi Street, International Zone, Baghdad; +964-760-030-3000 or +1 -> "US Embassy Baghdad: Al-Kindi Street, International Zone, Baghdad; +964-760-030-3000 or +1
+- iraq `q`: [6, 5, 5] -> [9, 5, 5]
+- lebanon `q`: [7, 5, 5] -> [10, 5, 5]
+- ivory-coast `e`: "100 or 111 (police and to report crimes); +225-01-03-79-91-44 (police). 170 is not on the -> "100 or 111 (police and to report crimes); +225-01-03-79-91-44 (police); 185 (ambulance / 
+- seychelles `q`: [4, 3, 5] -> [5, 4, 5]
+- libya `e`: "1515" -> "1515 (police, ambulance, emergency medical services) — State Dept"
+- libya `p`: "No US Embassy since July 2014. Libya Office at US Embassy Tunis: +216-71-107-000 (press 0 -> "No US Embassy since July 2014. Libya Office at US Embassy Tunis: +216-71-107-000 (press 0
+- libya `q`: [9, 6, 7] -> [11, 6, 7]
+- central-african-republic `q`: [9, 4, 4] -> [12, 4, 4]
+- chad `q`: [5, 5, 5] -> [6, 5, 5]
+- burkina-faso `p`: "+(226) 25-49-53-00 (main, U.S. Embassy Ouagadougou; State Dept lists the same number for  -> "+(226) 25-49-53-00 (main, U.S. Embassy Ouagadougou; State Dept lists the same number for 
+- burkina-faso `q`: [5, 4, 4] -> [7, 4, 4]
+- niger `q`: [6, 4, 4] -> [7, 4, 4]
+- guinea-bissau `e`: "112" -> "112 (emergency services) — State Dept"
+- burundi `p`: "+257 22-207-000 (main, U.S. Embassy Bujumbura; State Dept lists the same number for emerg -> "+257 22-207-000 (main, U.S. Embassy Bujumbura; State Dept lists the same number for emerg
+- djibouti `d`: "2025-03-06" -> "2026-12-01"
+- eritrea `d`: "2023-07-31" -> "2026-12-01"
+- eritrea `p`: "(291) 1-120-004 (US Embassy Asmara — main line and emergency after-hours are the same num -> "(291) 1-120-004 (US Embassy Asmara — main line and emergency after-hours are the same num
+- angola `e`: "111 (emergency service); 111 or 113 (police) — State Dept. 110 and 118 are not on the cur -> "111 (emergency service); 111 or 113 (police); 112 (ambulance service) — State Dept. 110 a
+- samoa `p`: "+685-21436 (main, U.S. Embassy Apia); +685-777-1776 (emergency after hours — leave a mess -> "+685-21436 (main, U.S. Embassy Apia); +685-777-1776 (emergency after hours — leave a mess
+- lesotho `e`: "+266-2232-2099 or 112 (police — State Dept safety section; its victims-of-crime section p -> "+266-2232-2099 or 112 (police — State Dept safety section; its victims-of-crime section p
+- mexico `e`: "911 (report emergencies in Mexico); 078 (free tourist information line)" -> "911 (report emergencies in Mexico; ask a Spanish speaker to place the call if you can); 0
+- mexico `a`: "911" -> "911. Ambulances are widely available in major cities but not in rural or remote areas, an
+- mexico `p`: "52-55-2579-2000 (main, U.S. Embassy Mexico City; State Dept lists the same number for eme -> "52-55-2579-2000 (main, U.S. Embassy Mexico City; State Dept lists the same number for eme
+- mexico `q`: [4, 5, 3] -> [3, 6, 5]
+- india `e`: "100 (police from a landline); 112 (police from a mobile phone); 101 (fire); 1091 (Women's -> "100 (police from a landline); 112 (police from a mobile phone); 101 (fire); 102 (ambulanc
+- india `a`: "102 (ambulance); 108 in parts of South India (State Dept)" -> "102 (ambulance); 108 in parts of South India. Ambulances may not have advanced medical eq
+- india `p`: "+91-11-2419-8000 (main, U.S. Embassy New Delhi; State Dept lists the same number for emer -> "+91-11-2419-8000 (main, U.S. Embassy New Delhi; State Dept lists the same number for emer
+- india `q`: [2, 4, 3] -> [4, 6, 5]
+- japan `d`: "2025-05-15" -> "2026-11-30"
+- belarus `p`: "U.S. Embassy Minsk has suspended operations. U.S. Embassy Vilnius, Lithuania - covers Bel -> "U.S. Embassy Minsk has suspended operations. U.S. Embassy Vilnius, Lithuania - covers Bel
+- belarus `q`: [6, 7, 5] -> [8, 7, 6]
+- costa-rica `e`: "911" -> "911 (police and ambulance, emergency medical services) — State Dept"
+- greece `e`: "112" -> "112 (police and ambulance, emergency medical services) — State Dept"
+- guam `e`: "911" -> "911 (answered by the Guam Fire Department's 911 Communications Center) — Government of Gu
