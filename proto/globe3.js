@@ -168,7 +168,20 @@ else pOut=pOut?Promise.resolve(pOut):Promise.all([new Promise(function(r){ probe
 // Whichever arrives second links the two. Neither waits for the other to draw what it can.
 var VVJ=null, CDCJ=null, UI=null, ENG=null, linked=false, liveDone=false;
 function link(){ if(linked||!UI||!ENG) return; linked=true; UI.setGlobe(ENG.api); ENG.tryAdd(); if(liveDone) UI.live(); }
-var pData=Promise.all([getJSON(DURL),getJSON(CDCU).catch(function(){ return null; })]).then(function(a){ VVJ=a[0]; CDCJ=a[1]; PERF.t.data=Math.round(performance.now()-T0); uiStart(); link(); });
+// Data: when the page names a feed (VV_GLOBE2.data / .cdc), try it first; if it cannot be read in time or is not the
+// expected shape, load the globe's own files under base instead. The host element records which was used
+// (data-vv-source: files | feed | fallback) and the read dates, so a check can tell when the globe is on its saved copy.
+var OWN_D=BASE+'data/destinations.json', OWN_C=BASE+'data/cdc.json', SRCMODE=(CFG.data||CFG.cdc)?'feed':'files';
+function getJSONt(u,ms){ var c=('AbortController' in window)?new AbortController():null, t=c?setTimeout(function(){ c.abort(); },ms):0;
+  return fetch(u,c?{signal:c.signal}:undefined).then(function(r){ if(!r.ok) throw new Error(u+' '+r.status); return r.json(); }).then(function(j){ clearTimeout(t); return j; },function(e){ clearTimeout(t); throw e; }); }
+function okD(j){ if(!j||!Array.isArray(j.dest)||j.dest.length<200||!j.read) throw new Error('feed: destinations not in the expected shape'); return j; }
+function okC(j){ if(!j||!Array.isArray(j.n)||!j.read) throw new Error('feed: CDC notices not in the expected shape'); return j; }
+function fellBack(e){ SRCMODE='fallback'; PERF.err.push('feed: '+String(e)); }
+var pD=(CFG.data&&DURL!==OWN_D)?getJSONt(DURL,CFG.feedMs||6000).then(okD).catch(function(e){ fellBack(e); return getJSON(OWN_D); }):getJSON(DURL);
+var pC=(CFG.cdc&&CDCU!==OWN_C)?getJSONt(CDCU,CFG.feedMs||6000).then(okC).catch(function(e){ fellBack(e); return getJSON(OWN_C); }):getJSON(CDCU);
+var pData=Promise.all([pD,pC.catch(function(){ return null; })]).then(function(a){ VVJ=a[0]; CDCJ=a[1]; PERF.t.data=Math.round(performance.now()-T0);
+  try{ HOST.setAttribute('data-vv-source',SRCMODE); HOST.setAttribute('data-vv-read',String(VVJ.read||'')); HOST.setAttribute('data-vv-cdc-read',String((CDCJ&&CDCJ.read)||'')); }catch(x){}
+  uiStart(); link(); });
 pData.catch(function(e){ showFallback(e); });
 var pLib=import(/* webpackIgnore: true */ LIB);
 pLib.then(function(m){ start(m.default||m); link(); }).catch(function(e){ showFallback(e); });
