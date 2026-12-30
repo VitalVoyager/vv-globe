@@ -41,6 +41,9 @@ var CLOUD=num('clouds',0.5), RIM=num('rim',0.30), GLOW=num('glow',0.30), STARS=n
 var SPIN=num('spin',3), IDLE=Math.max(1,num('idle',6)), LINES=num('lines',0), TOUR=(Q.has('tour')&&Q.get('tour')!=='off')?num('tour',4.2):-1, FLY=Math.max(300,num('fly',2300)), HOLD=num('hold',650), OUTT=num('out',3.5), SHUT=Math.max(0.5,num('shut',2.5));   // the turn eases in over about a second, so the zoom out is first visible about 3.5 s after the card closes   // out: seconds (time constant) for the drift back to the far view once the turn resumes; 0 = stay at the zoom it was left at
 // The gold line of a tour move. arcw: width (1 = default). arcb: brightness. arch: how high it arches above the globe (1 = as the previous globe, 0 = flat on the surface).
 var ARCW=num('arcw',1), ARCB=num('arcb',1), ARCH=num('arch',1);
+if(FILM&&!Q.has('edge')) EDGE=0;   // film mode: the sky runs to the edges of the frame, with no fade into a page around it
+function FSRC(k,o){ if(FILM) o.promoteId=k; return o; }   // film mode gives the name sources ids, so a name the frame would cut can be hidden
+var GOX=0, GOY=0;   // film mode only: where the globe's centre sits relative to the middle of its box (a stop is framed off-centre), so the glow follows the globe
 var HALO=0.80;   // the globe disc is this fraction of the atmosphere box, so the glow reaches about a quarter of a radius out, as on the previous globe
 var GR={bm:{c:num('bmc',0.08),s:num('bms',0.04),b:num('bmb',0.95)}, s2:{c:num('s2c',0.06),s:num('s2s',-0.12),b:num('s2b',0.96)}};
 var START={lng:-78,lat:16}, KD=CFG.kd||131.7;   // KD: globe diameter in CSS px at zoom 0 (measured)
@@ -59,7 +62,7 @@ if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
 var $=function(i){ return ROOT.getElementById(i); };
-if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+':host(.film) .stage{box-shadow:none!important}'+':host(.film.f3) .em{left:0;right:0;bottom:0;width:auto;max-height:'+((1920-num('fcard',700))/19.2).toFixed(3)+'vh;overflow:hidden;border-radius:18px 18px 0 0}'+':host(.film.f3) .em section.eg:nth-of-type(2) .calls .call:first-child{outline:2px solid #B3904C;outline-offset:3px}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
+if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+':host(.film) .stage{box-shadow:none!important}'+':host(.film.f3) .em{left:0;right:0;bottom:0;width:auto;max-height:'+((1920-num('fcard',960))/19.2).toFixed(3)+'vh;overflow:hidden;border-radius:18px 18px 0 0}'+':host(.film.f3) .em .call.fgo{outline:2px solid #B3904C;outline-offset:3px}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
 var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
 // Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
@@ -103,7 +106,7 @@ function altOf(z,lat){ var k=(Math.min(W,H)/0.4663)/diam(z,lat); return Math.sqr
 // Stars: many faint ones, a few bright ones, a hint of colour. They are still, and are masked out over the disc and the bright part of
 // its glow, so none is ever drawn on the globe.
 var lastD=0;
-function starMask(d){ lastD=d; var r0=d/2*1.02, r1=d/2*(1+(1/HALO-1)*0.55)+6, m='radial-gradient(circle '+r1.toFixed(1)+'px at '+(OUT.l+W/2).toFixed(1)+'px '+(OUT.t+H/2).toFixed(1)+'px,transparent '+r0.toFixed(1)+'px,#000 '+r1.toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; }
+function starMask(d){ lastD=d; var r0=d/2*1.02, r1=d/2*(1+(1/HALO-1)*0.55)+6, m='radial-gradient(circle '+r1.toFixed(1)+'px at '+(OUT.l+W/2+GOX).toFixed(1)+'px '+(OUT.t+H/2+GOY).toFixed(1)+'px,transparent '+r0.toFixed(1)+'px,#000 '+r1.toFixed(1)+'px)'; stars.style.webkitMaskImage=m; stars.style.maskImage=m; }
 function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixelRatio||1), w=BOXW, h=BOXH; if(!w||!h) return; stars.width=Math.round(w*dpr); stars.height=Math.round(h*dpr);
   var g=stars.getContext('2d'), seed=20261202, n=Math.round(w*h/620*STARD*Math.min(2,STARS)); function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
   // One star in each cell of an even grid, at a random spot inside its cell: random to the eye, but never clumped or bare.
@@ -120,12 +123,12 @@ function drawStars(){ if(STARS<=0) return; var dpr=Math.min(2,window.devicePixel
 // The glow is drawn wider than the planet, so it reaches the box edges before the planet does. It fades out towards each box edge
 // (measured in the box's own frame, whatever size the glow is) so the box never cuts it in a straight line.
 function rimEdge(d,s){ var mn=Math.min(W,H), t=Math.max(0,Math.min(1,(d-D)/Math.max(1,mn*0.9-D))), k=0.07*(0.3+0.7*t), fx=W*k, fy=H*k, ax=(s-W)/2, ay=(s-H)/2;
-  var ln=function(dir,a,f){ return 'linear-gradient(to '+dir+',transparent '+a.toFixed(1)+'px,#000 '+(a+f).toFixed(1)+'px,#000 '+(s-a-f).toFixed(1)+'px,transparent '+(s-a).toFixed(1)+'px)'; };
-  var m=RIMLIT+','+ln('right',ax,fx)+','+ln('bottom',ay,fy);
+  var ln=function(dir,a,b,f){ return 'linear-gradient(to '+dir+',transparent '+a.toFixed(1)+'px,#000 '+(a+f).toFixed(1)+'px,#000 '+(s-b-f).toFixed(1)+'px,transparent '+(s-b).toFixed(1)+'px)'; };
+  var m=RIMLIT+','+ln('right',ax-GOX,ax+GOX,fx)+','+ln('bottom',ay-GOY,ay+GOY,fy);
   rim.style.webkitMaskImage=m; rim.style.webkitMaskComposite='source-in'; rim.style.maskImage=m; rim.style.maskComposite='intersect'; }
-function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); rimEdge(d,s);
+function rimSize(d){ var s=d/HALO; rim.style.width=rim.style.height=s+'px'; if(FILM){ var tf='translate(calc(-50% + '+GOX.toFixed(1)+'px),calc(-50% + '+GOY.toFixed(1)+'px))'; rim.style.transform=tf; sun.style.transform=tf; } rim.style.visibility=d>Math.min(W,H)*1.7?'hidden':'visible'; starMask(d); rimEdge(d,s);
   sun.style.width=sun.style.height=d+'px'; var so=Math.max(0,Math.min(1,1.1-(Math.log2(d/D))/0.55)); sun.style.opacity=so.toFixed(3); sun.style.visibility=so>0?'visible':'hidden';
-  stage.classList.toggle('soft',d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
+  stage.classList.toggle('soft',!FILM&&d>Math.min(W,H)*0.9&&d<Math.hypot(W,H)*1.04); }
 function fitZoom(z,lat){ var diag=Math.hypot(W,H), zFit=zoomFor(Math.min(W,H)*0.86,lat), zFill=zoomFor(diag,lat); if(z<=zFit||z>=zFill) return z;
   return diam(z,lat)>diag*0.8?zFill:Math.min(z,zoomFor(D,lat)); }
 place(); rimSize(D); requestAnimationFrame(function(){ rim.classList.add('on'); sun.classList.add('on'); requestAnimationFrame(drawStars); });   // the stars are drawn after the first paint, never before the still
@@ -247,6 +250,7 @@ function start(ml){
   // Destinations (by slug) use their own name and open their card; the rest are a name and a dot only.
   var OCEAN=['french-polynesia','fiji','new-zealand','papua-new-guinea','guam','samoa','solomon-islands','new-caledonia','tonga','cook-islands','vanuatu','palau','marshall-islands','kiribati','maldives','seychelles','mauritius','bermuda','cape-verde'];
   var OCEANX=[['Hawaii',20.8,-156.9],['Galápagos',-0.62,-90.45],['Easter Island',-27.12,-109.36],['Azores',38.6,-28.0]];
+  if(FILM){ window.__filmOcean=OCEAN.slice(); window.__filmOceanX=OCEANX.slice(); }
   var TAP=[];
   function cfeat(f){ var d=byId[f.id]; return {type:'Feature',geometry:unwrap(f.geometry),properties:{fid:f.id,has:d?1:0}}; }
   function addData(){
@@ -262,10 +266,10 @@ function start(ml){
     map.addLayer({id:'arc',type:'line',source:'arc',layout:{'line-cap':'round'},paint:{'line-color':'rgba(2,8,18,0.42)','line-width':['interpolate',['exponential',2],['zoom'],0,1.1*ARCW,12,1.1*ARCW*4096],'line-blur':2.5}});
     var pts=dest.filter(function(d){ return d.c; }).slice().sort(function(a,b){ return (b.ar||0)-(a.ar||0); });
     var pf=pts.map(function(d,i){ var o=OCEAN.indexOf(d.s); return {type:'Feature',geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]},properties:{s:d.s,n:d.n,rank:i,poly:d.poly?1:0,oc:o<0?-1:o+2,tiny:(d.ar||0)<0.001?1:0}}; });
-    map.addSource('ox',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}});
+    map.addSource('ox',FSRC('n',{type:'geojson',data:{type:'FeatureCollection',features:OCEANX.map(function(r,i){ return {type:'Feature',geometry:{type:'Point',coordinates:[r[2],r[1]]},properties:{n:r[0],oc:i===0?0:10+i}}; })}}));
     map.addSource('p',{type:'geojson',promoteId:'s',data:{type:'FeatureCollection',features:pf}});
-    map.addSource('st',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    map.addSource('ct',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addSource('st',FSRC('i',{type:'geojson',data:{type:'FeatureCollection',features:[]}}));
+    map.addSource('ct',FSRC('i',{type:'geojson',data:{type:'FeatureCollection',features:[]}}));
     map.addSource('tw',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     var PC=['to-color',['coalesce',['feature-state','col'],'#D4B97C']];
     map.addLayer({id:'p-dot',type:'circle',source:'p',filter:['==',['get','poly'],0],minzoom:1.6,paint:{'circle-radius':['interpolate',['linear'],['zoom'],2,2.5,6,5],'circle-color':PC,'circle-stroke-color':'#071C2F','circle-stroke-width':1}});
@@ -319,8 +323,8 @@ function start(ml){
     var k=(UI.sel()?0.2:(foc?0.55:1))*(UI.view()==='adv'?1:0.45)*(nightOn?0:1); if(k!==cloudK){ cloudK=k; if(map.getLayer('cl')) map.setPaintProperty('cl','raster-opacity',cloudOp()); } }
   var CITYZ=[4,5,6,7];   // whole numbers: the map applies these per tile level, so a fraction rounds up anyway
   function loadPlaces(){ if(plState||!map.getSource('st')) return; plState=1; getJSON(PLACES).then(function(P){
-      map.getSource('st').setData({type:'FeatureCollection',features:P.states.map(function(s){ return {type:'Feature',geometry:{type:'Point',coordinates:[s[2],s[1]]},properties:{n:s[0],z:s[3]}}; })});
-      map.getSource('ct').setData({type:'FeatureCollection',features:P.cities.map(function(c){ return {type:'Feature',geometry:{type:'Point',coordinates:[c[2],c[1]]},properties:{n:c[0],t:c[3],z:CITYZ[c[3]]||7}}; })}); plState=2; }).catch(function(){ plState=3; }); }
+      map.getSource('st').setData({type:'FeatureCollection',features:P.states.map(function(s,si){ return {type:'Feature',geometry:{type:'Point',coordinates:[s[2],s[1]]},properties:{n:s[0],z:s[3],i:'s'+si}}; })});
+      map.getSource('ct').setData({type:'FeatureCollection',features:P.cities.map(function(c,ci){ return {type:'Feature',geometry:{type:'Point',coordinates:[c[2],c[1]]},properties:{n:c[0],t:c[3],z:CITYZ[c[3]]||7,i:'c'+ci}}; })}); if(FILM) window.__filmPlaces=P; plState=2; }).catch(function(){ plState=3; }); }
   // Towns: larger ones in one file from zoom 5.8; smaller ones in 10-degree squares, fetched only for the area in view from zoom 6.8.
   var twF=[], twMid=0, twCells={}, twT=null;
   // Levels are whole numbers because the map applies them per tile level. Towns of 15,000+ carry a dot; smaller ones are a name only, so dense regions do not fill with dots.
@@ -357,7 +361,15 @@ function start(ml){
     var t=setTimeout(go,1200); pData.then(function(){ fontsSoon.then(function(){ setTimeout(function(){ clearTimeout(t); map.once('idle',go); map.triggerRepaint(); setTimeout(go,900); },0); }); }); });
   setTimeout(function(){ if(!took&&map.isStyleLoaded&&map.isStyleLoaded()) takeover(); },9000);
 
-  map.on('move',function(){ rimSize(diam(map.getZoom(),map.getCenter().lat)); });
+  // Film mode: a stop is framed above the middle of the box, so the globe's centre is worked out from the map itself (the centre of
+  // the circle through three places 40 degrees from the view's centre) and the glow, the shading and the star mask follow it.
+  function filmCentre(){ try{ var c=map.getCenter(), A=40*Math.PI/180, la=c.lat*Math.PI/180, lg=c.lng*Math.PI/180, P=[0,120,240].map(function(b){ b=b*Math.PI/180;
+      var l2=Math.asin(Math.sin(la)*Math.cos(A)+Math.cos(la)*Math.sin(A)*Math.cos(b)), g2=lg+Math.atan2(Math.sin(b)*Math.sin(A)*Math.cos(la),Math.cos(A)-Math.sin(la)*Math.sin(l2)); return map.project([g2*180/Math.PI,l2*180/Math.PI]); });
+    var a=P[0], b=P[1], q=P[2], dd=2*(a.x*(b.y-q.y)+b.x*(q.y-a.y)+q.x*(a.y-b.y)), ex=-((map.getPadding().right||0)-(map.getPadding().left||0))/2, ey=-((map.getPadding().bottom||0)-(map.getPadding().top||0))/2, x=ex, y=ey;
+    if(Math.abs(dd)>1e-6){ var a2=a.x*a.x+a.y*a.y, b2=b.x*b.x+b.y*b.y, q2=q.x*q.x+q.y*q.y, ux=(a2*(b.y-q.y)+b2*(q.y-a.y)+q2*(a.y-b.y))/dd-W/2, uy=(a2*(q.x-b.x)+b2*(a.x-q.x)+q2*(b.x-a.x))/dd-H/2;
+      if(isFinite(ux)&&isFinite(uy)&&Math.hypot(ux-ex,uy-ey)<0.25*Math.max(W,H)){ x=ux; y=uy; } }
+    GOX=x; GOY=y; }catch(e){} }
+  map.on('move',function(){ if(FILM) filmCentre(); rimSize(diam(map.getZoom(),map.getCenter().lat)); });
   map.on('zoom',function(){ var z=map.getZoom(); if(z>3) loadPlaces(); if(z>4.2) loadHi(); if(z>5.6&&!twMid) loadTowns(); });
 
   // A long flight draws only the far tiles while it moves, then loads the detailed tiles once at the destination.
@@ -501,7 +513,7 @@ window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selec
 // ---------- film mode ----------
 // Times are seconds from the key press. The first and last frames are each held for one extra second, for editing.
 if(FILM){ (function(){
-  var F=window.__film={n:FILM,state:'loading',log:[]}, m=null, HOLD1=1, lat0=ENG&&ENG.start?ENG.start.lat:16, lng0=num('flng0',-78);
+  var F=window.__film={n:FILM,build:'0.5.0',state:'loading',log:[]}, m=null, HOLD1=1, lat0=ENG&&ENG.start?ENG.start.lat:16, lng0=num('flng0',-78);
   try{ malSeen=true; }catch(x){} try{ outSeen=true; }catch(x){}   // a view switch never moves the camera here
   var rd=document.createElement('div'); rd.className='fready'; rd.textContent='LOADING'; ROOT.appendChild(rd);
   function when(test,cb){ (function p(){ var ok=false; try{ ok=test(); }catch(x){} if(ok) cb(); else setTimeout(p,120); })(); }
@@ -523,8 +535,34 @@ if(FILM){ (function(){
   function centreFor(lng,lat,z,pb,y){ var la=lat, mid=(y==null?960:y)/1920*window.innerHeight; for(var i=0;i<6;i++){ m.jumpTo({center:[lng,la],zoom:z,padding:{top:0,left:0,right:0,bottom:pb}});
       var p=m.project([lng,lat]), q=m.project([lng,lat-1]), per=Math.abs(q.y-p.y)||1, dy=p.y-mid; if(Math.abs(dy)<0.5) break; la-=dy/per; } return la; }
   F.px=function(lng,lat){ var p=m.project([lng,lat]), k=1920/window.innerHeight; return [Math.round(p.x*k),Math.round(p.y*k)]; };   // where a place is on the 1080 x 1920 frame, for checking
-  F.card=function(){ var k=1920/window.innerHeight, e=$('em'), a=ROOT.querySelector('.em section.eg:nth-of-type(2) .calls .call'), r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; };
+  F.card=function(){ var k=1920/window.innerHeight, e=$('em'), a=ROOT.querySelector('.em .call.fgo'), r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; };
     return {open:e.classList.contains('open'),card:r(e),ambulance:r(a),text:a?a.textContent:null}; };
+
+  // Names (film mode only). A name that the edge of the frame would cut, or that sits close to the edge of the globe, is hidden; it
+  // fades over a few pixels. Each name's width is estimated from its length, generously, so a name is hidden a little early, never late.
+  var RAD=Math.PI/180, NAMEL=['n-0','n-1','n-2','n-3','n-4','n-sel','oc-n','ox-n','st-n','ct-n'], TS={n:[[1.5,12],[5,15],[9,18]],o:[[1,10.5],[2.2,11.5],[4,13],[9,18]],s:[[3.5,10],[8,13],[11,15]],c:[[3.5,11.5],[9,14]]};
+  var items=[], gst={}, gkey='', gpl=0, CRX=0;
+  function tsz(k,z){ var a=TS[k], i; if(z<=a[0][0]) return a[0][1]; for(i=1;i<a.length;i++){ if(z<=a[i][0]) return a[i-1][1]+(a[i][1]-a[i-1][1])*(z-a[i-1][0])/(a[i][0]-a[i-1][0]); } return a[a.length-1][1]; }
+  function ems(n,f,maxw){ var per=maxw/f, longest=0; String(n).split(/[\s-]+/).forEach(function(w){ if(w.length>longest) longest=w.length; }); return (n.length>per?Math.max(longest,Math.min(n.length,per+1)):n.length)*f; }
+  function item(src,id,n,lat,lng,k,f,maxw,va,zmin){ return {src:src,id:id,key:src+'|'+id,lat:lat,lng:lng,sl:Math.sin(lat*RAD),cl:Math.cos(lat*RAD),k:k,em:ems(n,f,maxw),va:va,zmin:zmin}; }
+  function buildItems(){ var OC=window.__filmOcean||[], OX=window.__filmOceanX||[], P=window.__filmPlaces; items=[];
+    DATA.vv.dest.forEach(function(d){ if(!d.c) return; var oc=OC.indexOf(d.s)>=0, it=item('p',d.s,d.n,d.c[0],d.c[1],oc?'o':'n',0.62,oc?7:8,oc?0.6:0,null); if(FILM===2&&d.s==='costa-rica') it.right=1; items.push(it); });
+    OX.forEach(function(r){ items.push(item('ox',r[0],r[0],r[1],r[2],'o',0.62,7,0.6,null)); });
+    if(P){ P.states.forEach(function(x,i){ if(x[3]<=6) items.push(item('st','s'+i,x[0],x[1],x[2],'s',0.84,7,0,x[3])); });
+      P.cities.forEach(function(x,i){ var cz=[4,5,6,7][x[3]]||7; if(cz<=6) items.push(item('ct','c'+i,x[0],x[1],x[2],'c',0.6,8,0.55,cz)); }); gpl=1; } }
+  function guard(force){ if(!m||!m.getSource('p')) return; if(!items.length||(!gpl&&window.__filmPlaces)){ buildItems(); force=true; }
+    var c=m.getCenter(), z=m.getZoom(), pd=m.getPadding(), key=c.lng.toFixed(3)+','+c.lat.toFixed(3)+','+z.toFixed(3)+','+Math.round(pd.bottom||0)+','+CRX.toFixed(2); if(key===gkey&&!force) return; gkey=key;
+    var d=diam(z,c.lat), R=d/2, cx=W/2+GOX, cy=H/2+GOY, hor=1/(1+altOf(z,c.lat))+0.015, sla=Math.sin(c.lat*RAD), cla=Math.cos(c.lat*RAD), VW=window.innerWidth, VH=window.innerHeight, whole=d<VW*1.3, i, it, op, q;
+    for(i=0;i<items.length;i++){ it=items[i]; if(it.zmin!=null&&it.zmin>z+1){ if(gst[it.key]==null) continue; op=1; } else { op=0;
+        if(sla*it.sl+cla*it.cl*Math.cos((it.lng-c.lng)*RAD)>hor){ var p=m.project([it.lng,it.lat]), sz=tsz(it.k,z), w=it.em*sz, l, r;
+          if(it.right){ r=p.x+CRX*sz; l=r-w; } else if(it.va){ l=p.x-w-it.va*sz; r=p.x+w+it.va*sz; } else { l=p.x-w/2; r=p.x+w/2; }
+          op=Math.min(1,Math.max(0,Math.min(l,VW-r)/8),Math.max(0,Math.min(p.y-sz,VH-p.y-sz)/8));
+          if(whole&&op>0) op=Math.min(op,Math.max(0,(0.90*R-(Math.hypot(p.x-cx,p.y-cy)+0.3*w))/(0.07*R))); } }
+      q=Math.round(op*4)/4; if(gst[it.key]!==q){ gst[it.key]=q; try{ m.setFeatureState({source:it.src,id:it.id},{op:q}); }catch(e){} } } }
+  F.names=function(){ var h=[]; items.forEach(function(it){ if(gst[it.key]!=null&&gst[it.key]<1&&it.src!=='st'&&it.src!=='ct') h.push(it.id+':'+gst[it.key]); }); return h; };   // the country names hidden or fading now, for checking
+  // Where the layer buttons, the colour key and the whole globe sit on the 1080 x 1920 frame, for checking.
+  F.ui=function(){ var k=1920/window.innerHeight, r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; }, c=m.getCenter(), d=diam(m.getZoom(),c.lat);
+    return {views:r($('views')),key:r($('key')),globe:{x:Math.round((W/2+GOX)*k),y:Math.round((H/2+GOY)*k),d:Math.round(d*k),top:Math.round((H/2+GOY-d/2)*k),glowTop:Math.round((H/2+GOY-d/2/0.8)*k)}}; };
   var T=[], turn=null;
   function at(sec,fn){ T.push([sec,fn]); }
   function turnOn(rate){ var c=m.getCenter(); turn={t:performance.now(),lng:c.lng,lat:c.lat,z:m.getZoom(),rate:rate}; }
@@ -538,17 +576,22 @@ if(FILM){ (function(){
   function ready(){ F.state='ready'; var sm=HOST.getAttribute('data-vv-source'), sd=HOST.getAttribute('data-vv-read'), cd=HOST.getAttribute('data-vv-cdc-read'); F.source=sm; F.read=sd; F.cdcRead=cd;
     rd.classList.toggle('warn',sm!=='feed'); rd.innerHTML=''; [sm==='feed'?('DATA: LIVE FEED, READ '+sd+' (CDC '+cd+')'):('WARNING: NOT ON THE LIVE FEED. FILES READ '+sd+' (CDC '+cd+')'),'READY: PRESS ANY KEY'].forEach(function(x){ var l=document.createElement('div'); l.textContent=String(x).toUpperCase(); rd.appendChild(l); }); var go=function(){ window.removeEventListener('keydown',go,true); rd.remove(); play(); };
     window.addEventListener('keydown',go,true); if(Q.has('filmgo')) setTimeout(go,Math.max(0,num('filmgo',1))*1000); }
-  function build2(){ var la=num('flat',20), lg=num('flng',-93.4), half=num('fhalf',13.8), z=Math.min(num('fzmax',4.6),widthZ(la,half)), H=HOLD1; F.stop={lat:la,lng:lg,zoom:z};   // zoom 4.6 or lower keeps to NASA imagery
+  function build2(){ var la=num('flat',20), lg=num('flng',-93.6), half=num('fhalf',13.8), z=Math.min(num('fzmax',4.6),widthZ(la,half)), H=HOLD1; F.stop={lat:la,lng:lg,zoom:z};   // zoom 4.6 or lower keeps to NASA imagery
     at(0,function(){}); at(H+0,function(){ turnOn(3); });
     at(H+3,function(){ turnOff(); fly(lg,lc,z,PB(),2000); });
     at(H+9,function(){ setView('out'); }); at(H+13,function(){ setView('mal'); }); at(H+17,function(){ setView('h2o'); });
     at(H+21,function(){ setView('adv'); fly(lg,lat0,farZ(lat0),0,2000); });
     at(H+23.05,function(){ turnOn(3); }); at(H+24,function(){ turnOff(); }); at(H+25,function(){});
     // load what the stop needs before the key press: its imagery, and each view once
-    var lc=centreFor(lg,la,z,PB()); F.stop.centreLat=lc; settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
+    var lc=centreFor(lg,la,z,PB()); F.stop.centreLat=lc;
+    // Costa Rica sits at the right edge of the stop: its name is drawn to the left of its point, ending inside x 1025, so it reads whole.
+    (function(){ var cr=null; DATA.vv.dest.forEach(function(d){ if(d.s==='costa-rica') cr=d; }); if(!cr||!cr.c) return; var p=m.project([cr.c[1],cr.c[0]]), sz=tsz('n',z), lim=num('fcrx',1010)/1080*window.innerWidth; CRX=-Math.max(0,(p.x-lim)/sz);
+      var off=['case',['==',['get','s'],'costa-rica'],['literal',[+CRX.toFixed(2),0]],['==',['get','poly'],0],['literal',[0,-0.9]],['literal',[0,0]]];
+      ['n-0','n-1','n-2','n-3','n-4','n-sel'].forEach(function(id){ if(m.getLayer(id)){ m.setLayoutProperty(id,'text-anchor',['case',['==',['get','s'],'costa-rica'],'right','center']); m.setLayoutProperty(id,'text-offset',off); } }); F.costaRica={x:Math.round(p.x*1920/window.innerHeight),offsetEm:+CRX.toFixed(2)}; })();
+    settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
   // Film 1, "Where next?": no view colours; one full turn in which each of the destinations lights in brand gold as it comes
   // round to face the camera, and stays lit. Places with no Vital Voyager page are never lit.
-  function build1(){ var H=HOLD1, all=DATA.vv.dest, G=[179,144,76], A=num('fgold',0.78), FADE=Math.max(1,num('ffade',350)), lead=num('flead',0), lit={}, order=[], swept=null;
+  function build1(){ var H=HOLD1, all=DATA.vv.dest, G=[179,144,76], A=num('fgold',0.5), FADE=Math.max(1,num('ffade',350)), lead=num('flead',0), lit={}, order=[], swept=null;
     function fillCol(k){ return 'rgba('+G[0]+','+G[1]+','+G[2]+','+(A*k).toFixed(3)+')'; }
     function dotCol(k){ return k>=1?'#B3904C':'rgba('+Math.round(120+(G[0]-120)*k)+','+Math.round(132+(G[1]-132)*k)+','+Math.round(146+(G[2]-146)*k)+','+(0.45+0.55*k).toFixed(3)+')'; }
     function paint(d,k){ if(d.id&&d.poly) m.setFeatureState({source:'c',id:d.id},{col:fillCol(k)}); if(d.c) m.setFeatureState({source:'p',id:d.s},{col:dotCol(k)}); }
@@ -570,12 +613,13 @@ if(FILM){ (function(){
     // before the key press: once round the globe so its imagery is loaded
     var k=0; (function next(){ if(k<8){ jump(lng0-45*k,lat0,farZ(lat0)); k++; settle(next,2500); return; } jump(lng0,lat0,farZ(lat0)); settle(ready); })(); }
   // Film 3, "Three numbers": France, Singapore and Thailand, each with its emergency card, as the card really is.
-  function build3(){ var H=HOLD1, sy=num('fstopy',480), z=num('fz3',4.6), la0=num('flat0',25), lg0=num('flng0',50), pb=PB(sy), by={};
+  function build3(){ var H=HOLD1, sy=num('fstopy',815), z=num('fz3',4.6), la0=num('flat0',25), lg0=num('flng0',50), pb=PB(sy), by={};
     DATA.vv.dest.forEach(function(d){ by[d.s]=d; });
     var stops=['france','singapore','thailand'].map(function(k){ var d=by[k]; return d&&d.c?{d:d,lat:d.c[0],lng:d.c[1]}:null; });
     if(stops.indexOf(null)>=0){ F.state='error'; rd.textContent='FILM 3: A COUNTRY IS MISSING FROM THE DATA'; return; }
     setMode(true);
-    function up(i){ return function(){ openEm(stops[i].d,false,'film'); }; }
+    function gold(d){ var n=d.A&&d.A.b&&d.A.b[0]?d.A.b[0][0]:null, sec=ROOT.querySelector('.em section.eg'), hit=null; if(n&&sec) Array.prototype.forEach.call(sec.querySelectorAll('.calls .call'),function(c){ var b=c.querySelector('b'); if(!hit&&b&&b.textContent===n) hit=c; }); if(hit) hit.classList.add('fgo'); return !!hit; }   // the thin gold outline goes on the ambulance number in the first group, "Emergency numbers"
+    function up(i){ return function(){ openEm(stops[i].d,false,'film'); stops[i].gold=gold(stops[i].d); }; }
     function down(){ closeEm(); }
     function to(i,ms){ return function(){ turnOff(); fly(stops[i].lng,stops[i].lc,z,pb,ms); }; }
     at(0,function(){}); at(H+0,function(){ turnOn(3); });
@@ -586,9 +630,11 @@ if(FILM){ (function(){
     at(H+23.55,function(){ turnOn(3); }); at(H+24.5,function(){ turnOff(); }); at(H+25.5,function(){});
     F.stops=stops.map(function(x){ return {n:x.d.n,lat:x.lat,lng:x.lng,zoom:z,ambulance:x.d.a}; });
     // before the key press: visit each stop for its imagery, and open each card once
-    var i=0; (function next(){ if(i<stops.length){ var x=stops[i]; x.lc=centreFor(x.lng,x.lat,z,pb,sy); openEm(x.d,false,'film'); i++; settle(function(){ closeEm(); next(); }); return; }
+    var i=0; (function next(){ if(i<stops.length){ var x=stops[i]; x.lc=centreFor(x.lng,x.lat,z,pb,sy); openEm(x.d,false,'film'); x.gold=gold(x.d); i++; settle(function(){ closeEm(); next(); }); return; }
       jump(lg0,la0,farZ(la0)); settle(ready); })(); }
   when(function(){ return ENG&&ENG.map&&PERF.t.live&&globe; },function(){ m=ENG.map; ENG.spin(false); clearTimeout(idleT);
+    NAMEL.forEach(function(id){ if(m.getLayer(id)) m.setPaintProperty(id,'text-opacity',['coalesce',['feature-state','op'],1]); });
+    (function loop(){ try{ guard(); }catch(e){ if(F.log.length<20) F.log.push('guard: '+e); } requestAnimationFrame(loop); })();
     jump(lng0,lat0,farZ(lat0));
     if(FILM===1) build1(); else if(FILM===2) build2(); else if(FILM===3) build3(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
 })(); }
