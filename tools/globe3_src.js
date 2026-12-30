@@ -12,7 +12,7 @@ var T0=performance.now(), Q=new URLSearchParams(location.search), DEBUG=Q.has('d
 // Film mode (?film=1, 2 or 3): a link-only routine for screen recording. It fills the window, hides the controls, waits for a key
 // press and then plays once with fixed timing. Ordinary visitors never see it, and it sends nothing to analytics.
 var FILM=Q.has('film')?(Math.round(+Q.get('film'))||0):0; if(FILM){ try{ window.gtag=function(){}; }catch(x){} }
-var FOFF=FILM?((Q.has('fcy')&&!isNaN(+Q.get('fcy'))?+Q.get('fcy'):1300)-960)/1920:0;
+var FOFF=FILM?((Q.has('fcy')&&!isNaN(+Q.get('fcy'))?+Q.get('fcy'):(FILM===2?1320:1300))-960)/1920:0;
 function num(k,d){ return Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):(CFG[k]!=null?CFG[k]:d); }
 var BASE=(CFG.base||'').replace(/\/?$/,'/'), DURL=CFG.data||(BASE+'data/destinations.json'), CDCU=CFG.cdc||(BASE+'data/cdc.json'), HI=CFG.hi||(BASE+'data/hi.json'), PLACES=CFG.places||(BASE+'proto/places.json'), TOWNS=CFG.towns||(BASE+'proto/towns/');
 var LIB=CFG.lib||'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
@@ -62,7 +62,7 @@ if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
 var $=function(i){ return ROOT.getElementById(i); };
-if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+':host(.film) .stage{box-shadow:none!important}'+':host(.film.f3) .em{left:0;right:0;bottom:0;width:auto;max-height:'+((1920-num('fcard',960))/19.2).toFixed(3)+'vh;overflow:hidden;border-radius:18px 18px 0 0}'+':host(.film.f3) .em .call.fgo{outline:2px solid #B3904C;outline-offset:3px}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
+if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+':host(.film) .stage{box-shadow:none!important}'+':host(.film) .views button{transition:none!important}'+':host(.film.f3) .em{left:0;right:0;bottom:0;width:auto;max-height:'+((1920-num('fcard',960))/19.2).toFixed(3)+'vh;overflow:hidden;border-radius:18px 18px 0 0}'+':host(.film.f3) .em .call.fgo{outline:2px solid #B3904C;outline-offset:3px}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
 var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
 // Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
@@ -100,6 +100,14 @@ still.style.width=still.style.height=(D*1.25)+'px';
 var KD0=KD*Math.cos(START.lat*Math.PI/180);
 function cosLat(lat){ return Math.cos(Math.min(80,Math.abs(lat||0))*Math.PI/180); }
 function diam(z,lat){ return KD0*Math.pow(2,z)/cosLat(lat); }
+// Film mode: the size of the globe as it is really drawn. diam() doubles with every zoom level and leaves perspective out, so in the
+// tall film frame the glow and shading it sized sat inside the globe's edge. This measures the edge from the map itself: the furthest
+// projected point from the globe's centre along four bearings, averaged. cx, cy: the globe's centre in the box (the glow's own by default).
+function filmDiam(mp,cx,cy){ var fb=diam(mp.getZoom(),mp.getCenter().lat); try{ var c=mp.getCenter(), k=Math.PI/180, la=c.lat*k, lg=c.lng*k, sum=0, n=0; if(cx==null){ cx=W/2+GOX; cy=H/2+GOY; }
+    [0,90,180,270].forEach(function(b){ b*=k; var mx=0; for(var t=4;t<=90;t+=2){ var A=t*k, l2=Math.asin(Math.max(-1,Math.min(1,Math.sin(la)*Math.cos(A)+Math.cos(la)*Math.sin(A)*Math.cos(b)))),
+        g2=lg+Math.atan2(Math.sin(b)*Math.sin(A)*Math.cos(la),Math.cos(A)-Math.sin(la)*Math.sin(l2)), p=mp.project([g2/k,l2/k]), r=Math.hypot(p.x-cx,p.y-cy); if(isFinite(r)&&r>mx) mx=r; }
+      if(mx>0){ sum+=mx; n++; } });
+    var d=n?2*sum/n:0; return d>0&&isFinite(d)?d:fb; }catch(e){ return fb; } }
 function zoomFor(d,lat){ return Math.log2(d*cosLat(lat)/KD0); }
 function zoomOf(a,lat){ return zoomFor((Math.min(W,H)/0.4663)/Math.sqrt((1+a)*(1+a)-1),lat); }
 function altOf(z,lat){ var k=(Math.min(W,H)/0.4663)/diam(z,lat); return Math.sqrt(1+k*k)-1; }
@@ -369,7 +377,7 @@ function start(ml){
     if(Math.abs(dd)>1e-6){ var a2=a.x*a.x+a.y*a.y, b2=b.x*b.x+b.y*b.y, q2=q.x*q.x+q.y*q.y, ux=(a2*(b.y-q.y)+b2*(q.y-a.y)+q2*(a.y-b.y))/dd-W/2, uy=(a2*(q.x-b.x)+b2*(a.x-q.x)+q2*(b.x-a.x))/dd-H/2;
       if(isFinite(ux)&&isFinite(uy)&&Math.hypot(ux-ex,uy-ey)<0.25*Math.max(W,H)){ x=ux; y=uy; } }
     GOX=x; GOY=y; }catch(e){} }
-  map.on('move',function(){ if(FILM) filmCentre(); rimSize(diam(map.getZoom(),map.getCenter().lat)); });
+  map.on('move',function(){ if(FILM){ filmCentre(); rimSize(filmDiam(map)); } else rimSize(diam(map.getZoom(),map.getCenter().lat)); });
   map.on('zoom',function(){ var z=map.getZoom(); if(z>3) loadPlaces(); if(z>4.2) loadHi(); if(z>5.6&&!twMid) loadTowns(); });
 
   // A long flight draws only the far tiles while it moves, then loads the detailed tiles once at the destination.
@@ -479,7 +487,7 @@ function start(ml){
   ENG={api:api,tryAdd:tryAdd,night:setNight,spin:setSpin,map:map,fly:flyTo,zoomFor:zoomFor,altOf:altOf,zoomOf:zoomOf,size:function(){ return {w:W,h:H,d:D}; },start:START,
     zoom:function(n){ stopTween(); map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
 
-  var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(diam(map.getZoom(),map.getCenter().lat)); },150); });
+  var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(FILM?filmDiam(map):diam(map.getZoom(),map.getCenter().lat)); },150); });
   if(DEBUG) setInterval(function(){ var t=PERF.tiles; dbg.textContent='still '+(PERF.t.still||'-')+' ms\nengine '+(PERF.t.libs||'-')+' ms, data '+(PERF.t.data||'-')+' ms, tiles '+(PERF.t.tiles||'-')+' ms, shading '+(PERF.t.shade||'-')+' ms\nfirst globe frame '+(PERF.t.first||'-')+' ms\nlive shown '+(PERF.t.live||'-')+' ms\nframes >50ms (first 12 s): '+PERF.long.length+(PERF.long.length?' '+JSON.stringify(PERF.long.slice(0,8)):'')+'\nlong tasks (when, ms): '+PERF.lt.length+(PERF.lt.length?' '+JSON.stringify(PERF.lt.slice(-8)):'')+'\ntiles own far '+t.far+' clouds '+t.clouds+'\ntiles outside bm '+t.bm+' s2 '+t.s2+' night '+t.night+'\nzoom '+map.getZoom().toFixed(2)+(HD?' (hd)':'')+'\nbm '+(bmUrl?bmUrl.split('/best/')[1]||'ok':'NONE')+'\ns2 '+(s2Url?s2Url.split('/1.0.0/')[1]||'ok':'NONE')+(PERF.err.length?'\nerr '+PERF.err.slice(0,3).join(' | '):''); },500);
 }
 
@@ -513,12 +521,16 @@ window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selec
 // ---------- film mode ----------
 // Times are seconds from the key press. The first and last frames are each held for one extra second, for editing.
 if(FILM){ (function(){
-  var F=window.__film={n:FILM,build:'0.5.0',state:'loading',log:[]}, m=null, HOLD1=1, lat0=ENG&&ENG.start?ENG.start.lat:16, lng0=num('flng0',-78);
+  var F=window.__film={n:FILM,build:'0.6.0',state:'loading',log:[]}, m=null, HOLD1=1, lat0=ENG&&ENG.start?ENG.start.lat:16, lng0=num('flng0',-78);
   try{ malSeen=true; }catch(x){} try{ outSeen=true; }catch(x){}   // a view switch never moves the camera here
   var rd=document.createElement('div'); rd.className='fready'; rd.textContent='LOADING'; ROOT.appendChild(rd);
   function when(test,cb){ (function p(){ var ok=false; try{ ok=test(); }catch(x){} if(ok) cb(); else setTimeout(p,120); })(); }
   function settle(cb,max){ var done=false; function go(){ if(done) return; done=true; cb(); } m.once('idle',go); setTimeout(go,max||9000); }
-  function farZ(lat){ return ENG.zoomFor(ENG.size().d,lat); }
+  var FZ={};   // the zoom at which the globe as drawn is the layout's size, found by measuring, once for each latitude, before the key press
+  function farZ(lat){ var key=(+lat).toFixed(2); if(FZ[key]!=null) return FZ[key]; var tgt=ENG.size().d, z=ENG.zoomFor(tgt,lat), c=m.getCenter(), z0=m.getZoom(), pd=m.getPadding(), no={top:0,bottom:0,left:0,right:0}, got=0;
+    for(var i=0;i<8;i++){ m.jumpTo({center:[c.lng,lat],zoom:z,padding:no}); got=filmDiam(m,W/2,H/2); if(!(got>0)||Math.abs(got-tgt)<0.2) break; z+=Math.log2(tgt/got); }
+    m.jumpTo({center:[c.lng,c.lat],zoom:z0,padding:{top:pd.top||0,bottom:pd.bottom||0,left:pd.left||0,right:pd.right||0}});
+    F.far=F.far||{}; F.far[key]={zoom:+z.toFixed(4),drawn:Math.round(got*1920/window.innerHeight),nominal:Math.round(diam(z,lat)*1920/window.innerHeight)}; return (FZ[key]=z); }
   function widthZ(lat,half){ return ENG.zoomFor(ENG.size().w/(Math.cos(lat*Math.PI/180)*Math.sin(half*Math.PI/180)),lat); }   // zoom at which `half` degrees of longitude either side just fill the width
   function jump(lng,lat,z){ m.jumpTo({center:[lng,lat],zoom:z,padding:{top:0,bottom:0,left:0,right:0}}); }
   var CY=960+1920*FOFF;   // where the stage's own centre sits on the 1080 x 1920 frame
@@ -552,17 +564,19 @@ if(FILM){ (function(){
       P.cities.forEach(function(x,i){ var cz=[4,5,6,7][x[3]]||7; if(cz<=6) items.push(item('ct','c'+i,x[0],x[1],x[2],'c',0.6,8,0.55,cz)); }); gpl=1; } }
   function guard(force){ if(!m||!m.getSource('p')) return; if(!items.length||(!gpl&&window.__filmPlaces)){ buildItems(); force=true; }
     var c=m.getCenter(), z=m.getZoom(), pd=m.getPadding(), key=c.lng.toFixed(3)+','+c.lat.toFixed(3)+','+z.toFixed(3)+','+Math.round(pd.bottom||0)+','+CRX.toFixed(2); if(key===gkey&&!force) return; gkey=key;
-    var d=diam(z,c.lat), R=d/2, cx=W/2+GOX, cy=H/2+GOY, hor=1/(1+altOf(z,c.lat))+0.015, sla=Math.sin(c.lat*RAD), cla=Math.cos(c.lat*RAD), VW=window.innerWidth, VH=window.innerHeight, whole=d<VW*1.3, i, it, op, q;
+    var d=filmDiam(m), R=d/2, cx=W/2+GOX, cy=H/2+GOY, hor=1/(1+altOf(z,c.lat))+0.015, sla=Math.sin(c.lat*RAD), cla=Math.cos(c.lat*RAD), VW=window.innerWidth, VH=window.innerHeight, whole=d<VW*1.3, i, it, op, q;
     for(i=0;i<items.length;i++){ it=items[i]; if(it.zmin!=null&&it.zmin>z+1){ if(gst[it.key]==null) continue; op=1; } else { op=0;
         if(sla*it.sl+cla*it.cl*Math.cos((it.lng-c.lng)*RAD)>hor){ var p=m.project([it.lng,it.lat]), sz=tsz(it.k,z), w=it.em*sz, l, r;
           if(it.right){ r=p.x+CRX*sz; l=r-w; } else if(it.va){ l=p.x-w-it.va*sz; r=p.x+w+it.va*sz; } else { l=p.x-w/2; r=p.x+w/2; }
           op=Math.min(1,Math.max(0,Math.min(l,VW-r)/8),Math.max(0,Math.min(p.y-sz,VH-p.y-sz)/8));
-          if(whole&&op>0) op=Math.min(op,Math.max(0,(0.90*R-(Math.hypot(p.x-cx,p.y-cy)+0.3*w))/(0.07*R))); } }
+          if(whole&&op>0) op=Math.min(op,Math.max(0,(0.79*R-(Math.hypot(p.x-cx,p.y-cy)+0.3*w))/(0.06*R))); } }
       q=Math.round(op*4)/4; if(gst[it.key]!==q){ gst[it.key]=q; try{ m.setFeatureState({source:it.src,id:it.id},{op:q}); }catch(e){} } } }
   F.names=function(){ var h=[]; items.forEach(function(it){ if(gst[it.key]!=null&&gst[it.key]<1&&it.src!=='st'&&it.src!=='ct') h.push(it.id+':'+gst[it.key]); }); return h; };   // the country names hidden or fading now, for checking
   // Where the layer buttons, the colour key and the whole globe sit on the 1080 x 1920 frame, for checking.
-  F.ui=function(){ var k=1920/window.innerHeight, r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; }, c=m.getCenter(), d=diam(m.getZoom(),c.lat);
-    return {views:r($('views')),key:r($('key')),globe:{x:Math.round((W/2+GOX)*k),y:Math.round((H/2+GOY)*k),d:Math.round(d*k),top:Math.round((H/2+GOY-d/2)*k),glowTop:Math.round((H/2+GOY-d/2/0.8)*k)}}; };
+  F.ui=function(){ var k=1920/window.innerHeight, r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; }, c=m.getCenter(), d=filmDiam(m), rm=ROOT.querySelector('#rim'), sn=ROOT.querySelector('#sun');
+    return {views:r($('views')),key:r($('key')),globe:{x:Math.round((W/2+GOX)*k),y:Math.round((H/2+GOY)*k),d:Math.round(d*k),top:Math.round((H/2+GOY-d/2)*k),bottom:Math.round((H/2+GOY+d/2)*k),left:Math.round((W/2+GOX-d/2)*k),right:Math.round((W/2+GOX+d/2)*k),glowTop:Math.round((H/2+GOY-d/2/0.8)*k),workedOut:Math.round(diam(m.getZoom(),c.lat)*k)},glow:r(rm),shading:r(sn),far:F.far}; };
+  (function(){ var ke=$('key'); if(!ke||!window.MutationObserver) return; function us(){ Array.prototype.forEach.call(ke.querySelectorAll('span'),function(x){ if(x.childNodes.length===1&&x.firstChild.nodeType===3&&x.textContent==='No colour: none') x.textContent='No color: none'; }); }
+    new MutationObserver(us).observe(ke,{childList:true,subtree:true}); us(); })();
   var T=[], turn=null;
   function at(sec,fn){ T.push([sec,fn]); }
   function turnOn(rate){ var c=m.getCenter(); turn={t:performance.now(),lng:c.lng,lat:c.lat,z:m.getZoom(),rate:rate}; }
