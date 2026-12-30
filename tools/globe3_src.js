@@ -59,7 +59,7 @@ if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
 var $=function(i){ return ROOT.getElementById(i); };
-if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
+if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:'+(100+200*FOFF).toFixed(3)+'vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+(num('fvy',690)/19.2).toFixed(3)+'vh;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:'+(num('fky',790)/19.2).toFixed(3)+'vh;transform:translateX(-50%);white-space:nowrap}'+':host(.film) .stage{box-shadow:none!important}'+':host(.film.f3) .em{left:0;right:0;bottom:0;width:auto;max-height:'+((1920-num('fcard',1000))/19.2).toFixed(3)+'vh;overflow:hidden;border-radius:18px 18px 0 0}'+':host(.film.f3) .em section.eg:nth-of-type(2) .calls .call:first-child{outline:2px solid #B3904C;outline-offset:3px}'+'.fready{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9;font-size:11px;line-height:1.5;letter-spacing:.1em;color:#9FB0C0;text-align:center;white-space:nowrap}.fready.warn{color:#F2994A}'; ROOT.appendChild(fcs); }
 var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
 // Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
@@ -509,7 +509,8 @@ if(FILM){ (function(){
   function farZ(lat){ return ENG.zoomFor(ENG.size().d,lat); }
   function widthZ(lat,half){ return ENG.zoomFor(ENG.size().w/(Math.cos(lat*Math.PI/180)*Math.sin(half*Math.PI/180)),lat); }   // zoom at which `half` degrees of longitude either side just fill the width
   function jump(lng,lat,z){ m.jumpTo({center:[lng,lat],zoom:z,padding:{top:0,bottom:0,left:0,right:0}}); }
-  var PB=function(){ return Math.round(2*FOFF*window.innerHeight); };   // bottom padding that brings a stop back to the middle of the frame
+  var CY=960+1920*FOFF;   // where the stage's own centre sits on the 1080 x 1920 frame
+  var PB=function(y){ return Math.max(0,Math.round(2*(CY-(y==null?960:y))/1920*window.innerHeight)); };   // bottom padding that puts a stop at frame height y (the middle by default)
   function ez(t){ return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
   var fl=null;
   function fly(lng,lat,z,pb,ms){ var c=m.getCenter(), z0=m.getZoom(), a0=ENG.altOf(z0,c.lat), a1=ENG.altOf(z,lat), g0=c.lng, p0=m.getPadding().bottom||0, t0=performance.now(), me=fl={};
@@ -519,9 +520,11 @@ if(FILM){ (function(){
       if(t<1) requestAnimationFrame(step); else fl=null; })(t0); }
   // With bottom padding the globe view does not put the named point exactly at the middle of the frame, so the centre is
   // nudged until it does. Returns the centre latitude to fly to for the point to sit at the middle.
-  function centreFor(lng,lat,z,pb){ var la=lat, mid=window.innerHeight/2; for(var i=0;i<6;i++){ m.jumpTo({center:[lng,la],zoom:z,padding:{top:0,left:0,right:0,bottom:pb}});
+  function centreFor(lng,lat,z,pb,y){ var la=lat, mid=(y==null?960:y)/1920*window.innerHeight; for(var i=0;i<6;i++){ m.jumpTo({center:[lng,la],zoom:z,padding:{top:0,left:0,right:0,bottom:pb}});
       var p=m.project([lng,lat]), q=m.project([lng,lat-1]), per=Math.abs(q.y-p.y)||1, dy=p.y-mid; if(Math.abs(dy)<0.5) break; la-=dy/per; } return la; }
   F.px=function(lng,lat){ var p=m.project([lng,lat]), k=1920/window.innerHeight; return [Math.round(p.x*k),Math.round(p.y*k)]; };   // where a place is on the 1080 x 1920 frame, for checking
+  F.card=function(){ var k=1920/window.innerHeight, e=$('em'), a=ROOT.querySelector('.em section.eg:nth-of-type(2) .calls .call'), r=function(x){ if(!x) return null; var b=x.getBoundingClientRect(); return {top:Math.round(b.top*k),bottom:Math.round(b.bottom*k),left:Math.round(b.left*k),right:Math.round(b.right*k)}; };
+    return {open:e.classList.contains('open'),card:r(e),ambulance:r(a),text:a?a.textContent:null}; };
   var T=[], turn=null;
   function at(sec,fn){ T.push([sec,fn]); }
   function turnOn(rate){ var c=m.getCenter(); turn={t:performance.now(),lng:c.lng,lat:c.lat,z:m.getZoom(),rate:rate}; }
@@ -542,9 +545,28 @@ if(FILM){ (function(){
     at(H+23.05,function(){ turnOn(3); }); at(H+24,function(){ turnOff(); }); at(H+25,function(){});
     // load what the stop needs before the key press: its imagery, and each view once
     var lc=centreFor(lg,la,z,PB()); F.stop.centreLat=lc; settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
+  // Film 3, "Three numbers": France, Singapore and Thailand, each with its emergency card, as the card really is.
+  function build3(){ var H=HOLD1, sy=num('fstopy',850), z=num('fz3',4.6), la0=num('flat0',25), lg0=num('flng0',50), pb=PB(sy), by={};
+    DATA.vv.dest.forEach(function(d){ by[d.s]=d; });
+    var stops=['france','singapore','thailand'].map(function(k){ var d=by[k]; return d&&d.c?{d:d,lat:d.c[0],lng:d.c[1]}:null; });
+    if(stops.indexOf(null)>=0){ F.state='error'; rd.textContent='FILM 3: A COUNTRY IS MISSING FROM THE DATA'; return; }
+    setMode(true);
+    function up(i){ return function(){ openEm(stops[i].d,false,'film'); }; }
+    function down(){ closeEm(); }
+    function to(i,ms){ return function(){ turnOff(); fly(stops[i].lng,stops[i].lc,z,pb,ms); }; }
+    at(0,function(){}); at(H+0,function(){ turnOn(3); });
+    at(H+3,to(0,2500)); at(H+5.5,up(0)); at(H+9,down);
+    at(H+9.5,to(1,2500)); at(H+12,up(1)); at(H+15.5,down);
+    at(H+16,to(2,1500)); at(H+17.5,up(2)); at(H+21,down);
+    at(H+21.5,function(){ fly(stops[2].lng,la0,farZ(la0),0,2000); });
+    at(H+23.55,function(){ turnOn(3); }); at(H+24.5,function(){ turnOff(); }); at(H+25.5,function(){});
+    F.stops=stops.map(function(x){ return {n:x.d.n,lat:x.lat,lng:x.lng,zoom:z,ambulance:x.d.a}; });
+    // before the key press: visit each stop for its imagery, and open each card once
+    var i=0; (function next(){ if(i<stops.length){ var x=stops[i]; x.lc=centreFor(x.lng,x.lat,z,pb,sy); openEm(x.d,false,'film'); i++; settle(function(){ closeEm(); next(); }); return; }
+      jump(lg0,la0,farZ(la0)); settle(ready); })(); }
   when(function(){ return ENG&&ENG.map&&PERF.t.live&&globe; },function(){ m=ENG.map; ENG.spin(false); clearTimeout(idleT);
     jump(lng0,lat0,farZ(lat0));
-    if(FILM===2) build2(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
+    if(FILM===2) build2(); else if(FILM===3) build3(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
 })(); }
 }
 })();
