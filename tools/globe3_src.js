@@ -532,7 +532,8 @@ if(FILM){ (function(){
   function play(){ T.sort(function(a,b){ return a[0]-b[0]; }); var t0=performance.now(), i=0; F.state='playing'; F.t0=t0;
     (function tick(now){ var t=(now-t0)/1000; F.t=t;
       while(i<T.length&&T[i][0]<=t){ try{ T[i][1](); }catch(e){ F.log.push(String(e)); } i++; }
-      if(turn&&!fl){ var lg=turn.lng-turn.rate*(now-turn.t)/1000; lg=((lg+540)%360+360)%360-180; m.jumpTo({center:[lg,turn.lat],zoom:turn.z}); }
+      if(F.frame) F.frame(now);
+      if(turn&&!fl){ var lg=turn.fn?turn.fn((now-turn.t)/1000):turn.lng-turn.rate*(now-turn.t)/1000; lg=((lg+540)%360+360)%360-180; m.jumpTo({center:[lg,turn.lat],zoom:turn.z}); }
       if(i<T.length) requestAnimationFrame(tick); else { F.state='done'; } })(t0); }
   function ready(){ F.state='ready'; var sm=HOST.getAttribute('data-vv-source'), sd=HOST.getAttribute('data-vv-read'), cd=HOST.getAttribute('data-vv-cdc-read'); F.source=sm; F.read=sd; F.cdcRead=cd;
     rd.classList.toggle('warn',sm!=='feed'); rd.innerHTML=''; [sm==='feed'?('DATA: LIVE FEED, READ '+sd+' (CDC '+cd+')'):('WARNING: NOT ON THE LIVE FEED. FILES READ '+sd+' (CDC '+cd+')'),'READY: PRESS ANY KEY'].forEach(function(x){ var l=document.createElement('div'); l.textContent=String(x).toUpperCase(); rd.appendChild(l); }); var go=function(){ window.removeEventListener('keydown',go,true); rd.remove(); play(); };
@@ -545,6 +546,29 @@ if(FILM){ (function(){
     at(H+23.05,function(){ turnOn(3); }); at(H+24,function(){ turnOff(); }); at(H+25,function(){});
     // load what the stop needs before the key press: its imagery, and each view once
     var lc=centreFor(lg,la,z,PB()); F.stop.centreLat=lc; settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
+  // Film 1, "Where next?": no view colours; one full turn in which each of the destinations lights in brand gold as it comes
+  // round to face the camera, and stays lit. Places with no Vital Voyager page are never lit.
+  function build1(){ var H=HOLD1, all=DATA.vv.dest, G=[179,144,76], A=num('fgold',0.78), FADE=Math.max(1,num('ffade',350)), lead=num('flead',0), lit={}, order=[], swept=null;
+    function fillCol(k){ return 'rgba('+G[0]+','+G[1]+','+G[2]+','+(A*k).toFixed(3)+')'; }
+    function dotCol(k){ return k>=1?'#B3904C':'rgba('+Math.round(120+(G[0]-120)*k)+','+Math.round(132+(G[1]-132)*k)+','+Math.round(146+(G[2]-146)*k)+','+(0.45+0.55*k).toFixed(3)+')'; }
+    function paint(d,k){ if(d.id&&d.poly) m.setFeatureState({source:'c',id:d.id},{col:fillCol(k)}); if(d.c) m.setFeatureState({source:'p',id:d.s},{col:dotCol(k)}); }
+    all.forEach(function(d){ paint(d,0); });
+    F.total=all.length; F.lit=0; F.shapes=all.filter(function(d){ return d.id&&d.poly; }).length; F.dots=all.length-F.shapes; F.noPlace=all.filter(function(d){ return !d.c; }).length;
+    function wrap(x){ return ((x+540)%360+360)%360-180; }
+    // Lights every destination whose longitude the centre of the view has passed since the last frame (the globe turns one way only).
+    F.frame=function(now){ var i; for(i=order.length-1;i>=0&&now-order[i].t<FADE+60;i--){ var o=order[i]; paint(o.d,Math.min(1,(now-o.t)/FADE)); }
+      if(swept==null) return; var c=m.getCenter().lng+lead, step=wrap(swept-c); if(step<=0) return; if(step>90) step=90;
+      all.forEach(function(d){ if(lit[d.s]||!d.c) return; var back=wrap(swept-d.c[1]); if(back>=0&&back<=step){ lit[d.s]=1; F.lit++; order.push({d:d,t:now}); } });
+      swept=c; };
+    // the turn: 3 degrees a second throughout, plus one extra full turn between 2 and 11 s that eases in and out
+    var T0s=2, Tt=9, R=num('framp',1.5), base=3, extra=360-base*Tt, vmax=extra/(Tt-R), lngA=0;
+    function pos(u){ var x=base*u, v=u-T0s; if(v>0){ v=Math.min(v,Tt); x+=v<R?0.5*vmax*v*v/R:(v<Tt-R?vmax*(v-R/2):extra-0.5*vmax*(Tt-v)*(Tt-v)/R); } return x; }
+    at(0,function(){}); at(H+0,function(){ var c=m.getCenter(); lngA=c.lng; turn={t:performance.now(),lat:c.lat,z:m.getZoom(),fn:function(u){ return lngA-pos(u); }}; });
+    at(H+T0s,function(){ swept=m.getCenter().lng+lead; });
+    at(H+T0s+Tt+0.4,function(){ F.forced=0; all.forEach(function(d){ if(!lit[d.s]&&d.c){ lit[d.s]=1; F.lit++; F.forced++; order.push({d:d,t:performance.now()}); } }); swept=null; });   // safety: nothing may be left dark
+    at(H+14,function(){ turnOff(); }); at(H+15,function(){ F.frame=null; });
+    // before the key press: once round the globe so its imagery is loaded
+    var k=0; (function next(){ if(k<8){ jump(lng0-45*k,lat0,farZ(lat0)); k++; settle(next,2500); return; } jump(lng0,lat0,farZ(lat0)); settle(ready); })(); }
   // Film 3, "Three numbers": France, Singapore and Thailand, each with its emergency card, as the card really is.
   function build3(){ var H=HOLD1, sy=num('fstopy',480), z=num('fz3',4.6), la0=num('flat0',25), lg0=num('flng0',50), pb=PB(sy), by={};
     DATA.vv.dest.forEach(function(d){ by[d.s]=d; });
@@ -566,7 +590,7 @@ if(FILM){ (function(){
       jump(lg0,la0,farZ(la0)); settle(ready); })(); }
   when(function(){ return ENG&&ENG.map&&PERF.t.live&&globe; },function(){ m=ENG.map; ENG.spin(false); clearTimeout(idleT);
     jump(lng0,lat0,farZ(lat0));
-    if(FILM===2) build2(); else if(FILM===3) build3(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
+    if(FILM===1) build1(); else if(FILM===2) build2(); else if(FILM===3) build3(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
 })(); }
 }
 })();
