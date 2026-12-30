@@ -9,6 +9,9 @@
 (function(){
 var CFG=window.VV_GLOBE2||{}, HOST=document.getElementById(CFG.mount||'vv-globe2'); if(!HOST||HOST.__vv) return; HOST.__vv=1;
 var T0=performance.now(), Q=new URLSearchParams(location.search), DEBUG=Q.has('debug');
+// Film mode (?film=1, 2 or 3): a link-only routine for screen recording. It fills the window, hides the controls, waits for a key
+// press and then plays once with fixed timing. Ordinary visitors never see it, and it sends nothing to analytics.
+var FILM=Q.has('film')?(Math.round(+Q.get('film'))||0):0; if(FILM){ try{ window.gtag=function(){}; }catch(x){} }
 function num(k,d){ return Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):(CFG[k]!=null?CFG[k]:d); }
 var BASE=(CFG.base||'').replace(/\/?$/,'/'), DURL=CFG.data||(BASE+'data/destinations.json'), CDCU=CFG.cdc||(BASE+'data/cdc.json'), HI=CFG.hi||(BASE+'data/hi.json'), PLACES=CFG.places||(BASE+'proto/places.json'), TOWNS=CFG.towns||(BASE+'proto/towns/');
 var LIB=CFG.lib||'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
@@ -55,6 +58,7 @@ if(!document.querySelector('link[data-vv-font]')){ var fl=document.createElement
 var ROOT=HOST.attachShadow({mode:'open'});
 ROOT.innerHTML='<style>'+/*CSS*/+/*XCSS*/+'</style>'+/*HTML*/;
 var $=function(i){ return ROOT.getElementById(i); };
+if(FILM){ HOST.classList.add('film'); HOST.classList.add('f'+FILM); var fcs=document.createElement('style'); fcs.textContent=':host(.film){position:fixed!important;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;overflow:hidden;background:#071C2F}'+':host(.film),:host(.film) *{cursor:none!important}'+':host(.film) .hero{display:block;max-width:none;margin:0;padding:0}'+':host(.film) .intro,:host(.film) .zoom,:host(.film) .night,:host(.film) .hint,:host(.film) .pulse,:host(.film) .src,:host(.film) .spot,:host(.film) .views,:host(.film) .key{display:none!important}'+':host(.film) .stage{margin:0!important;height:100vh;max-height:none;border-radius:0;-webkit-clip-path:none;clip-path:none;overflow:hidden}'+':host(.film.f2) .views{display:flex!important;left:50%;top:'+num('fv',11)+'%;transform:translateX(-50%)}'+':host(.film.f2) .key{display:flex!important;left:50%;top:calc('+num('fv',11)+'% + 54px);transform:translateX(-50%);white-space:nowrap}'+'.fready{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);z-index:9;font-size:12px;letter-spacing:.14em;color:#9FB0C0;white-space:nowrap}'; ROOT.appendChild(fcs); }
 var stage=$('stage'), still=$('still'), mapEl=$('globe'), stars=$('stars'), rim=$('rim'), sun=$('sun'), hint=$('hint'), dbg=$('dbg');
 if(DEBUG) dbg.style.display='block';
 // Space behind the globe: a faint navy lift around the planet falling away to near-black at the corners.
@@ -459,7 +463,7 @@ function start(ml){
     ringsData:function(a){ ring(a&&a[0]); if(!(a&&a[0])&&map.getPadding().right&&!flying) map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:reduce?0:400}); return api; }, arcsData:function(a){ arc(a); return api; },
     pathsData:function(){ return api; }, pointColor:function(){ repaint(); return api; }, pauseAnimation:function(){ return api; }, resumeAnimation:function(){ return api; } };
   window.__g2arc=arc;
-  ENG={api:api,tryAdd:tryAdd,night:setNight,spin:setSpin,
+  ENG={api:api,tryAdd:tryAdd,night:setNight,spin:setSpin,map:map,fly:flyTo,zoomFor:zoomFor,size:function(){ return {w:W,h:H,d:D}; },start:START,
     zoom:function(n){ stopTween(); map.zoomTo(Math.max(minZ,Math.min(nightOn?7.5:maxZ,map.getZoom()+n)),{duration:reduce?0:350}); }};
 
   var rz; window.addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ W=stage.clientWidth; H=stage.clientHeight; map.resize(); rimSize(diam(map.getZoom(),map.getCenter().lat)); },150); });
@@ -478,7 +482,7 @@ $('night').onclick=function(){ var on=!this.classList.contains('on'); this.class
 /*UI_REG*/
 // When nobody is touching the globe it turns slowly; after a while the tour makes its first, unhurried move.
 var off=false;
-function idleGo(ms){ clearTimeout(idleT); if(reduce||selected||off) return; if(ENG) ENG.spin(true);
+function idleGo(ms){ clearTimeout(idleT); if(reduce||selected||off||FILM) return; if(ENG) ENG.spin(true);
   if(TOUR>=0&&!nowMode) idleT=setTimeout(function(){ if(!selected&&ROOT.activeElement!==$('q')) startSpot(); else nudgeIdle(); },ms); }
 if('IntersectionObserver' in window){ new IntersectionObserver(function(en){ var vis=en[en.length-1].isIntersecting; if(vis!==off) return; off=!vis;
     HOST.classList.toggle('away',off);
@@ -493,5 +497,40 @@ window.__hold=function(){ stopSpot(); clearTimeout(idleT); };
 window.__state=function(){ return {off:off,spotOn:spotOn,spot:spot&&spot.n,selected:selected&&selected.n,view:view,now:nowMode,events:EV.slice()}; };
 
 /*UI_C*/
+// ---------- film mode ----------
+// Times are seconds from the key press. The first and last frames are each held for one extra second, for editing.
+if(FILM){ (function(){
+  var F=window.__film={n:FILM,state:'loading',log:[]}, m=null, HOLD1=1, lat0=ENG&&ENG.start?ENG.start.lat:16, lng0=num('flng0',-78);
+  try{ malSeen=true; }catch(x){} try{ outSeen=true; }catch(x){}   // a view switch never moves the camera here
+  var rd=document.createElement('div'); rd.className='fready'; rd.textContent='LOADING'; st.appendChild(rd);
+  function when(test,cb){ (function p(){ var ok=false; try{ ok=test(); }catch(x){} if(ok) cb(); else setTimeout(p,120); })(); }
+  function settle(cb,max){ var done=false; function go(){ if(done) return; done=true; cb(); } m.once('idle',go); setTimeout(go,max||9000); }
+  function farZ(lat){ return ENG.zoomFor(ENG.size().d,lat); }
+  function widthZ(lat,half){ return ENG.zoomFor(ENG.size().w/(Math.cos(lat*Math.PI/180)*Math.sin(half*Math.PI/180)),lat); }   // zoom at which `half` degrees of longitude either side just fill the width
+  function jump(lng,lat,z){ m.jumpTo({center:[lng,lat],zoom:z,padding:{top:0,bottom:0,left:0,right:0}}); }
+  function fly(lng,lat,z,ms){ ENG.fly({center:[lng,lat],zoom:z},ms); }
+  var T=[], turn=null;
+  function at(sec,fn){ T.push([sec,fn]); }
+  function turnOn(rate){ var c=m.getCenter(); turn={t:performance.now(),lng:c.lng,lat:c.lat,z:m.getZoom(),rate:rate}; }
+  function turnOff(){ turn=null; }
+  function play(){ T.sort(function(a,b){ return a[0]-b[0]; }); var t0=performance.now(), i=0; F.state='playing'; F.t0=t0;
+    (function tick(now){ var t=(now-t0)/1000; F.t=t;
+      while(i<T.length&&T[i][0]<=t){ try{ T[i][1](); }catch(e){ F.log.push(String(e)); } i++; }
+      if(turn){ var lg=turn.lng-turn.rate*(now-turn.t)/1000; lg=((lg+540)%360+360)%360-180; m.jumpTo({center:[lg,turn.lat],zoom:turn.z}); }
+      if(i<T.length) requestAnimationFrame(tick); else { F.state='done'; } })(t0); }
+  function ready(){ F.state='ready'; rd.textContent='READY: PRESS ANY KEY'; var go=function(){ window.removeEventListener('keydown',go,true); rd.remove(); play(); };
+    window.addEventListener('keydown',go,true); if(Q.has('filmgo')) setTimeout(go,Math.max(0,num('filmgo',1))*1000); }
+  function build2(){ var la=num('flat',16), lg=num('flng',-96), half=num('fhalf',12.5), z=Math.min(num('fzmax',4.9),widthZ(la,half)), H=HOLD1; F.stop={lat:la,lng:lg,zoom:z};
+    at(0,function(){}); at(H+0,function(){ turnOn(3); });
+    at(H+3,function(){ turnOff(); fly(lg,la,z,2000); });
+    at(H+9,function(){ setView('out'); }); at(H+13,function(){ setView('mal'); }); at(H+17,function(){ setView('h2o'); });
+    at(H+21,function(){ setView('adv'); fly(lg,lat0,farZ(lat0),2000); });
+    at(H+23.05,function(){ turnOn(3); }); at(H+24,function(){ turnOff(); }); at(H+25,function(){});
+    // load what the stop needs before the key press: its imagery, and each view once
+    jump(lg,la,z); settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
+  when(function(){ return ENG&&ENG.map&&PERF.t.live&&globe; },function(){ m=ENG.map; ENG.spin(false); clearTimeout(idleT);
+    jump(lng0,lat0,farZ(lat0));
+    if(FILM===2) build2(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
+})(); }
 }
 })();
