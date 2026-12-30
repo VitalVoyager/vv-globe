@@ -840,6 +840,11 @@ if(FILM){ (function(){
     (function step(now){ if(fl!==me) return; var t=Math.max(0,Math.min(1,(now-t0)/ms)), e=ez(t), la=c.lat+(lat-c.lat)*e, lg=g0+(lng-g0)*e; lg=((lg+540)%360+360)%360-180;
       m.jumpTo({center:[lg,la],zoom:t>=1?z:ENG.zoomOf(a0+(a1-a0)*e,la),padding:{top:0,left:0,right:0,bottom:p0+(pb-p0)*e}});
       if(t<1) requestAnimationFrame(step); else fl=null; })(t0); }
+  // With bottom padding the globe view does not put the named point exactly at the middle of the frame, so the centre is
+  // nudged until it does. Returns the centre latitude to fly to for the point to sit at the middle.
+  function centreFor(lng,lat,z,pb){ var la=lat, mid=window.innerHeight/2; for(var i=0;i<6;i++){ m.jumpTo({center:[lng,la],zoom:z,padding:{top:0,left:0,right:0,bottom:pb}});
+      var p=m.project([lng,lat]), q=m.project([lng,lat-1]), per=Math.abs(q.y-p.y)||1, dy=p.y-mid; if(Math.abs(dy)<0.5) break; la-=dy/per; } return la; }
+  F.px=function(lng,lat){ var p=m.project([lng,lat]), k=1920/window.innerHeight; return [Math.round(p.x*k),Math.round(p.y*k)]; };   // where a place is on the 1080 x 1920 frame, for checking
   var T=[], turn=null;
   function at(sec,fn){ T.push([sec,fn]); }
   function turnOn(rate){ var c=m.getCenter(); turn={t:performance.now(),lng:c.lng,lat:c.lat,z:m.getZoom(),rate:rate}; }
@@ -854,12 +859,12 @@ if(FILM){ (function(){
     window.addEventListener('keydown',go,true); if(Q.has('filmgo')) setTimeout(go,Math.max(0,num('filmgo',1))*1000); }
   function build2(){ var la=num('flat',20), lg=num('flng',-93.4), half=num('fhalf',13.8), z=Math.min(num('fzmax',4.6),widthZ(la,half)), H=HOLD1; F.stop={lat:la,lng:lg,zoom:z};   // zoom 4.6 or lower keeps to NASA imagery
     at(0,function(){}); at(H+0,function(){ turnOn(3); });
-    at(H+3,function(){ turnOff(); fly(lg,la,z,PB(),2000); });
+    at(H+3,function(){ turnOff(); fly(lg,lc,z,PB(),2000); });
     at(H+9,function(){ setView('out'); }); at(H+13,function(){ setView('mal'); }); at(H+17,function(){ setView('h2o'); });
     at(H+21,function(){ setView('adv'); fly(lg,lat0,farZ(lat0),0,2000); });
     at(H+23.05,function(){ turnOn(3); }); at(H+24,function(){ turnOff(); }); at(H+25,function(){});
     // load what the stop needs before the key press: its imagery, and each view once
-    m.jumpTo({center:[lg,la],zoom:z,padding:{top:0,left:0,right:0,bottom:PB()}}); settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
+    var lc=centreFor(lg,la,z,PB()); F.stop.centreLat=lc; settle(function(){ ['out','mal','h2o','adv'].forEach(function(v){ setView(v); }); jump(lng0,lat0,farZ(lat0)); settle(ready); }); }
   when(function(){ return ENG&&ENG.map&&PERF.t.live&&globe; },function(){ m=ENG.map; ENG.spin(false); clearTimeout(idleT);
     jump(lng0,lat0,farZ(lat0));
     if(FILM===2) build2(); else { F.state='not built'; rd.textContent='FILM '+FILM+' IS NOT BUILT YET'; } });
